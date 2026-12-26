@@ -1,0 +1,39 @@
+const CACHE = 'asistente-wa-v1';
+const ARCHIVOS = [
+  './',
+  './registro.html',
+  './configuracion.html',
+  './manifest.json',
+  './icono-192.png',
+  './icono-512.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)));
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((claves) =>
+      Promise.all(claves.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+// Páginas y archivos propios: primero red, si no hay conexión usa la copia guardada.
+// Las llamadas a Supabase siempre van a la red; nunca se guardan en caché.
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  event.respondWith(
+    fetch(event.request)
+      .then((resp) => {
+        const copia = resp.clone();
+        caches.open(CACHE).then((c) => c.put(event.request, copia));
+        return resp;
+      })
+      .catch(() => caches.match(event.request))
+  );
+});

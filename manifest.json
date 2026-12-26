@@ -1,0 +1,16 @@
+{
+  "name": "Asistente WA PagoVox",
+  "short_name": "Asistente WA",
+  "description": "Configura tu asistente de WhatsApp: catálogo, memorias y respuestas.",
+  "start_url": "registro.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6f8",
+  "theme_color": "#1f7a4d",
+  "lang": "es",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

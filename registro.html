@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asistente WA PagoVox - Registro</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f7a4d">
+<link rel="icon" href="icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 24px; }
+  .caja { max-width: 420px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  label { display: block; font-size: 14px; margin: 12px 0 4px; }
+  input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+  button { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 8px; background: #1f7a4d; color: #fff; font-size: 16px; cursor: pointer; }
+  .alternar { background: none; color: #1f7a4d; margin-top: 8px; }
+  .mensaje { margin-top: 14px; font-size: 14px; }
+  .error { color: #b00020; }
+  .ok { color: #1f7a4d; }
+  .oculto { display: none; }
+</style>
+</head>
+<body>
+<div class="caja">
+  <h1 id="titulo">Crear cuenta</h1>
+
+  <form id="formRegistro" action="javascript:void(0)">
+    <label for="nombre">Nombre</label>
+    <input id="nombre" required>
+    <label for="telefono">Teléfono de WhatsApp</label>
+    <input id="telefono" required placeholder="573001234567">
+    <label for="correo">Correo</label>
+    <input id="correo" type="email" required>
+    <label for="clave">Contraseña (mínimo 8 caracteres)</label>
+    <input id="clave" type="password" minlength="8" required>
+    <button type="submit">Crear cuenta</button>
+  </form>
+
+  <form id="formLogin" class="oculto" action="javascript:void(0)">
+    <label for="correoLogin">Correo</label>
+    <input id="correoLogin" type="email" required>
+    <label for="claveLogin">Contraseña</label>
+    <input id="claveLogin" type="password" required>
+    <button type="submit">Entrar</button>
+  </form>
+
+  <button class="alternar" id="alternar" type="button">Ya tengo cuenta, entrar</button>
+  <div id="mensaje" class="mensaje"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = 'https://loolmnaqyvyxkfjlvvja.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_UJkSzsk35-JqHWZgQzUaRQ_jXtI17lD';
+  if (!window.supabase) {
+    document.getElementById('mensaje').textContent = 'No se pudo cargar el sistema. Revisa tu conexión a internet y recarga la página.';
+    document.getElementById('mensaje').className = 'mensaje error';
+  }
+  const supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+  const mensaje = document.getElementById('mensaje');
+  const mostrar = (texto, clase) => { mensaje.textContent = texto; mensaje.className = 'mensaje ' + clase; };
+
+  document.getElementById('alternar').addEventListener('click', () => {
+    const registro = document.getElementById('formRegistro');
+    const login = document.getElementById('formLogin');
+    const enRegistro = !registro.classList.contains('oculto');
+    registro.classList.toggle('oculto', enRegistro);
+    login.classList.toggle('oculto', !enRegistro);
+    document.getElementById('titulo').textContent = enRegistro ? 'Entrar' : 'Crear cuenta';
+    document.getElementById('alternar').textContent = enRegistro ? 'No tengo cuenta, crear una' : 'Ya tengo cuenta, entrar';
+    mensaje.textContent = '';
+  });
+
+  document.getElementById('formRegistro').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!supabase) return mostrar('No se pudo cargar el sistema. Recarga la página e inténtalo de nuevo.', 'error');
+    mostrar('Creando cuenta...', 'ok');
+    const { data, error } = await supabase.auth.signUp({
+      email: document.getElementById('correo').value,
+      password: document.getElementById('clave').value,
+      options: {
+        data: {
+          nombre: document.getElementById('nombre').value,
+          telefono_whatsapp: document.getElementById('telefono').value
+        }
+      }
+    });
+    if (error) return mostrar(error.message, 'error');
+    mostrar('Revisa tu correo para confirmar la cuenta. Luego podrás entrar.', 'ok');
+  });
+
+  document.getElementById('formLogin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!supabase) return mostrar('No se pudo cargar el sistema. Recarga la página e inténtalo de nuevo.', 'error');
+    const { error } = await supabase.auth.signInWithPassword({
+      email: document.getElementById('correoLogin').value,
+      password: document.getElementById('claveLogin').value
+    });
+    if (error) return mostrar(error.message, 'error');
+    window.location.href = 'configuracion.html';
+  });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

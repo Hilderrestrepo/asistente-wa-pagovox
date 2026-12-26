@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asistente WA PagoVox - Mi agente</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f7a4d">
+<link rel="icon" href="icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 24px; }
+  .caja { max-width: 640px; margin: 0 auto 24px; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  label { display: block; font-size: 14px; margin: 12px 0 4px; }
+  input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font: inherit; }
+  textarea { min-height: 100px; }
+  button { margin-top: 14px; padding: 10px 16px; border: 0; border-radius: 8px; background: #1f7a4d; color: #fff; font-size: 15px; cursor: pointer; }
+  button.secundario { background: #555; }
+  .mensaje { margin-top: 12px; font-size: 14px; }
+  .error { color: #b00020; }
+  .ok { color: #1f7a4d; }
+  .oculto { display: none; }
+  ul { padding-left: 18px; font-size: 14px; }
+  .sesion { font-size: 13px; color: #555; }
+</style>
+</head>
+<body>
+
+<div class="caja" id="contenedorSesion">
+  <p>Cargando tu sesión…</p>
+</div>
+
+<div id="contenedorApp" class="oculto">
+  <div class="caja">
+    <div class="sesion" id="infoSesion"></div>
+    <h1>Mi agente</h1>
+    <div id="mensajeAgente" class="mensaje"></div>
+
+    <form id="formAgente">
+      <label for="nombreNegocio">Nombre del negocio</label>
+      <input id="nombreNegocio" required>
+      <label for="nombreAgente">Nombre del agente</label>
+      <input id="nombreAgente" required>
+      <label for="prompt">Instrucciones del agente</label>
+      <textarea id="prompt"></textarea>
+      <label for="estilo">Estilo de respuesta</label>
+      <textarea id="estilo"></textarea>
+      <button type="submit">Guardar agente</button>
+    </form>
+  </div>
+
+  <div class="caja">
+    <h2>Catálogo</h2>
+    <p style="font-size:14px">Sube un CSV con estas columnas en la primera fila: <b>nombre,precio,categoria,presentacion,disponible</b>. Disponible: <b>si</b> o <b>no</b>.</p>
+    <input type="file" id="archivoCatalogo" accept=".csv">
+    <button type="button" id="botonSubirCatalogo">Subir catálogo</button>
+    <div id="mensajeCatalogo" class="mensaje"></div>
+    <h2 style="margin-top:18px">Productos cargados</h2>
+    <ul id="listaProductos"><li>Ninguno todavía.</li></ul>
+  </div>
+
+  <div class="caja">
+    <h2>Memorias</h2>
+    <p style="font-size:14px">Políticas, horarios, envíos o cualquier regla que el agente debe conocer.</p>
+    <label for="tituloMemoria">Título</label>
+    <input id="tituloMemoria">
+    <label for="contenidoMemoria">Contenido</label>
+    <textarea id="contenidoMemoria"></textarea>
+    <button type="button" id="botonGuardarMemoria">Agregar memoria</button>
+    <div id="mensajeMemoria" class="mensaje"></div>
+    <ul id="listaMemorias"><li>Ninguna todavía.</li></ul>
+  </div>
+
+  <div class="caja">
+    <button type="button" class="secundario" id="botonSalir">Cerrar sesión</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = 'https://loolmnaqyvyxkfjlvvja.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_UJkSzsk35-JqHWZgQzUaRQ_jXtI17lD';
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let usuario = null;
+  let agente = null;
+
+  const mostrar = (id, texto, clase) => {
+    const el = document.getElementById(id);
+    el.textContent = texto;
+    el.className = 'mensaje ' + clase;
+  };
+  const escapar = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  async function cargarSesion() {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      document.getElementById('contenedorSesion').innerHTML =
+        '<p>Necesitas iniciar sesión. <a href="registro.html">Ir a entrar</a></p>';
+      return;
+    }
+    usuario = data.session.user;
+    document.getElementById('contenedorSesion').classList.add('oculto');
+    document.getElementById('contenedorApp').classList.remove('oculto');
+    document.getElementById('infoSesion').textContent = 'Sesión: ' + usuario.email;
+    await cargarAgente();
+  }
+
+  async function cargarAgente() {
+    const { data, error } = await supabase.from('agentes').select('*').eq('dueno_id', usuario.id).limit(1);
+    if (error) return mostrar('mensajeAgente', error.message, 'error');
+    agente = data && data[0] ? data[0] : null;
+
+    if (!agente) {
+      // Primera vez: crea el agente a partir de la plantilla vacía.
+      const { data: nuevo, error: errNuevo } = await supabase.from('agentes')
+        .insert({ nombre: 'Mi agente', negocio: usuario.user_metadata?.nombre || 'Mi negocio', dueno_id: usuario.id })
+        .select().single();
+      if (errNuevo) return mostrar('mensajeAgente', errNuevo.message, 'error');
+      agente = nuevo;
+    }
+
+    document.getElementById('nombreNegocio').value = agente.negocio || '';
+    document.getElementById('nombreAgente').value = agente.nombre || '';
+    document.getElementById('prompt').value = agente.prompt || '';
+    document.getElementById('estilo').value = agente.reglas_estilo || '';
+    await cargarProductos();
+    await cargarMemorias();
+  }
+
+  document.getElementById('formAgente').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { error } = await supabase.from('agentes').update({
+      negocio: document.getElementById('nombreNegocio').value,
+      nombre: document.getElementById('nombreAgente').value,
+      prompt: document.getElementById('prompt').value,
+      reglas_estilo: document.getElementById('estilo').value
+    }).eq('id', agente.id);
+    if (error) return mostrar('mensajeAgente', error.message, 'error');
+    mostrar('mensajeAgente', 'Agente guardado.', 'ok');
+  });
+
+  function leerCsv(texto) {
+    const lineas = texto.split(/\r?\n/).filter(l => l.trim() !== '');
+    const cab = lineas[0].split(',').map(c => c.trim().toLowerCase());
+    return lineas.slice(1).map(linea => {
+      const c = linea.split(',').map(x => x.trim());
+      const f = Object.fromEntries(cab.map((k, i) => [k, c[i] ?? '']));
+      return {
+        agente_id: agente.id,
+        nombre: f.nombre,
+        precio: Number(f.precio),
+        categoria_oficial: f.categoria || null,
+        presentacion: f.presentacion || null,
+        disponible: (f.disponible || 'si').toLowerCase() !== 'no'
+      };
+    }).filter(p => p.nombre && !isNaN(p.precio));
+  }
+
+  document.getElementById('botonSubirCatalogo').addEventListener('click', async () => {
+    const archivo = document.getElementById('archivoCatalogo').files[0];
+    if (!archivo) return mostrar('mensajeCatalogo', 'Elige un archivo CSV primero.', 'error');
+    const filas = leerCsv(await archivo.text());
+    if (!filas.length) return mostrar('mensajeCatalogo', 'No encontré productos válidos. Revisa las columnas.', 'error');
+    const { error } = await supabase.from('productos').insert(filas);
+    if (error) return mostrar('mensajeCatalogo', error.message, 'error');
+    mostrar('mensajeCatalogo', filas.length + ' productos cargados.', 'ok');
+    await cargarProductos();
+  });
+
+  async function cargarProductos() {
+    const { data } = await supabase.from('productos').select('nombre,precio,disponible').eq('agente_id', agente.id).order('nombre').limit(200);
+    const ul = document.getElementById('listaProductos');
+    ul.innerHTML = (data && data.length)
+      ? data.map(p => `<li>${escapar(p.nombre)} — $${escapar(p.precio)}${p.disponible ? '' : ' (agotado)'}</li>`).join('')
+      : '<li>Ninguno todavía.</li>';
+  }
+
+  document.getElementById('botonGuardarMemoria').addEventListener('click', async () => {
+    const titulo = document.getElementById('tituloMemoria').value.trim();
+    const contenido = document.getElementById('contenidoMemoria').value.trim();
+    if (!titulo || !contenido) return mostrar('mensajeMemoria', 'Escribe título y contenido.', 'error');
+    const { error } = await supabase.from('memorias').insert({ agente_id: agente.id, titulo, contenido });
+    if (error) return mostrar('mensajeMemoria', error.message, 'error');
+    document.getElementById('tituloMemoria').value = '';
+    document.getElementById('contenidoMemoria').value = '';
+    mostrar('mensajeMemoria', 'Memoria guardada.', 'ok');
+    await cargarMemorias();
+  });
+
+  async function cargarMemorias() {
+    const { data } = await supabase.from('memorias').select('titulo').eq('agente_id', agente.id).order('creado_en', { ascending: false }).limit(200);
+    const ul = document.getElementById('listaMemorias');
+    ul.innerHTML = (data && data.length)
+      ? data.map(m => `<li>${escapar(m.titulo)}</li>`).join('')
+      : '<li>Ninguna todavía.</li>';
+  }
+
+  document.getElementById('botonSalir').addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    window.location.href = 'registro.html';
+  });
+
+  cargarSesion();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
