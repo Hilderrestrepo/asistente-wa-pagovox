@@ -58,7 +58,7 @@
     document.getElementById('mensaje').textContent = 'No se pudo cargar el sistema. Revisa tu conexión a internet y recarga la página.';
     document.getElementById('mensaje').className = 'mensaje error';
   }
-  const supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+  const cliente = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
   const mensaje = document.getElementById('mensaje');
   const mostrar = (texto, clase) => { mensaje.textContent = texto; mensaje.className = 'mensaje ' + clase; };
@@ -76,9 +76,9 @@
 
   document.getElementById('formRegistro').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!supabase) return mostrar('No se pudo cargar el sistema. Recarga la página e inténtalo de nuevo.', 'error');
+    if (!cliente) return mostrar('No se pudo cargar el sistema. Recarga la página e inténtalo de nuevo.', 'error');
     mostrar('Creando cuenta...', 'ok');
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error } = await cliente.auth.signUp({
       email: document.getElementById('correo').value,
       password: document.getElementById('clave').value,
       options: {
@@ -94,8 +94,8 @@
 
   document.getElementById('formLogin').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!supabase) return mostrar('No se pudo cargar el sistema. Recarga la página e inténtalo de nuevo.', 'error');
-    const { error } = await supabase.auth.signInWithPassword({
+    if (!cliente) return mostrar('No se pudo cargar el sistema. Recarga la página e inténtalo de nuevo.', 'error');
+    const { error } = await cliente.auth.signInWithPassword({
       email: document.getElementById('correoLogin').value,
       password: document.getElementById('claveLogin').value
     });

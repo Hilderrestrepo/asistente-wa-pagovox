@@ -82,7 +82,7 @@
 <script>
   const SUPABASE_URL = 'https://loolmnaqyvyxkfjlvvja.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_UJkSzsk35-JqHWZgQzUaRQ_jXtI17lD';
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   let usuario = null;
   let agente = null;
@@ -95,7 +95,7 @@
   const escapar = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   async function cargarSesion() {
-    const { data } = await supabase.auth.getSession();
+    const { data } = await cliente.auth.getSession();
     if (!data.session) {
       document.getElementById('contenedorSesion').innerHTML =
         '<p>Necesitas iniciar sesión. <a href="registro.html">Ir a entrar</a></p>';
@@ -109,13 +109,13 @@
   }
 
   async function cargarAgente() {
-    const { data, error } = await supabase.from('agentes').select('*').eq('dueno_id', usuario.id).limit(1);
+    const { data, error } = await cliente.from('agentes').select('*').eq('dueno_id', usuario.id).limit(1);
     if (error) return mostrar('mensajeAgente', error.message, 'error');
     agente = data && data[0] ? data[0] : null;
 
     if (!agente) {
       // Primera vez: crea el agente a partir de la plantilla vacía.
-      const { data: nuevo, error: errNuevo } = await supabase.from('agentes')
+      const { data: nuevo, error: errNuevo } = await cliente.from('agentes')
         .insert({ nombre: 'Mi agente', negocio: usuario.user_metadata?.nombre || 'Mi negocio', dueno_id: usuario.id })
         .select().single();
       if (errNuevo) return mostrar('mensajeAgente', errNuevo.message, 'error');
@@ -132,7 +132,7 @@
 
   document.getElementById('formAgente').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const { error } = await supabase.from('agentes').update({
+    const { error } = await cliente.from('agentes').update({
       negocio: document.getElementById('nombreNegocio').value,
       nombre: document.getElementById('nombreAgente').value,
       prompt: document.getElementById('prompt').value,
@@ -164,14 +164,14 @@
     if (!archivo) return mostrar('mensajeCatalogo', 'Elige un archivo CSV primero.', 'error');
     const filas = leerCsv(await archivo.text());
     if (!filas.length) return mostrar('mensajeCatalogo', 'No encontré productos válidos. Revisa las columnas.', 'error');
-    const { error } = await supabase.from('productos').insert(filas);
+    const { error } = await cliente.from('productos').insert(filas);
     if (error) return mostrar('mensajeCatalogo', error.message, 'error');
     mostrar('mensajeCatalogo', filas.length + ' productos cargados.', 'ok');
     await cargarProductos();
   });
 
   async function cargarProductos() {
-    const { data } = await supabase.from('productos').select('nombre,precio,disponible').eq('agente_id', agente.id).order('nombre').limit(200);
+    const { data } = await cliente.from('productos').select('nombre,precio,disponible').eq('agente_id', agente.id).order('nombre').limit(200);
     const ul = document.getElementById('listaProductos');
     ul.innerHTML = (data && data.length)
       ? data.map(p => `<li>${escapar(p.nombre)} — $${escapar(p.precio)}${p.disponible ? '' : ' (agotado)'}</li>`).join('')
@@ -182,7 +182,7 @@
     const titulo = document.getElementById('tituloMemoria').value.trim();
     const contenido = document.getElementById('contenidoMemoria').value.trim();
     if (!titulo || !contenido) return mostrar('mensajeMemoria', 'Escribe título y contenido.', 'error');
-    const { error } = await supabase.from('memorias').insert({ agente_id: agente.id, titulo, contenido });
+    const { error } = await cliente.from('memorias').insert({ agente_id: agente.id, titulo, contenido });
     if (error) return mostrar('mensajeMemoria', error.message, 'error');
     document.getElementById('tituloMemoria').value = '';
     document.getElementById('contenidoMemoria').value = '';
@@ -191,7 +191,7 @@
   });
 
   async function cargarMemorias() {
-    const { data } = await supabase.from('memorias').select('titulo').eq('agente_id', agente.id).order('creado_en', { ascending: false }).limit(200);
+    const { data } = await cliente.from('memorias').select('titulo').eq('agente_id', agente.id).order('creado_en', { ascending: false }).limit(200);
     const ul = document.getElementById('listaMemorias');
     ul.innerHTML = (data && data.length)
       ? data.map(m => `<li>${escapar(m.titulo)}</li>`).join('')
@@ -199,7 +199,7 @@
   }
 
   document.getElementById('botonSalir').addEventListener('click', async () => {
-    await supabase.auth.signOut();
+    await cliente.auth.signOut();
     window.location.href = 'registro.html';
   });
 
