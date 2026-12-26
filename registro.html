@@ -20,6 +20,9 @@
   .error { color: #b00020; }
   .ok { color: #1f7a4d; }
   .oculto { display: none; }
+  .campo-clave { position: relative; }
+  .campo-clave input { padding-right: 44px; }
+  .ojo { position: absolute; right: 4px; top: 4px; bottom: 4px; width: 40px; margin: 0; padding: 0; background: none; color: #555; font-size: 18px; }
 </style>
 </head>
 <body>
@@ -34,7 +37,7 @@
     <label for="correo">Correo</label>
     <input id="correo" type="email" required>
     <label for="clave">Contraseña (mínimo 8 caracteres)</label>
-    <input id="clave" type="password" minlength="8" required>
+    <div class="campo-clave"><input id="clave" type="password" minlength="8" required><button type="button" class="ojo" data-objetivo="clave" aria-label="Mostrar u ocultar contraseña">👁</button></div>
     <button type="submit">Crear cuenta</button>
   </form>
 
@@ -42,7 +45,7 @@
     <label for="correoLogin">Correo</label>
     <input id="correoLogin" type="email" required>
     <label for="claveLogin">Contraseña</label>
-    <input id="claveLogin" type="password" required>
+    <div class="campo-clave"><input id="claveLogin" type="password" required><button type="button" class="ojo" data-objetivo="claveLogin" aria-label="Mostrar u ocultar contraseña">👁</button></div>
     <button type="submit">Entrar</button>
   </form>
 
@@ -102,6 +105,10 @@
     if (error) return mostrar(error.message, 'error');
     window.location.href = 'configuracion.html';
   });
+  document.querySelectorAll('.ojo').forEach(b => b.addEventListener('click', () => {
+    const campo = document.getElementById(b.dataset.objetivo);
+    campo.type = campo.type === 'password' ? 'text' : 'password';
+  }));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
