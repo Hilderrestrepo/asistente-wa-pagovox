@@ -31,7 +31,7 @@ function avisar(texto, mal) {
 }
 
 function pintarMenu(actual) {
-  const s = [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos'], ['agente', 'Mi agente', 'configuracion.html']];
+  const s = [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos'], ['plantillas', 'Plantillas', 'panel.html#plantillas'], ['agente', 'Mi agente', 'configuracion.html']];
   $('#menu').className = 'nav';
   $('#menu').innerHTML = `<div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div></div>
     <div class="sec">${s.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === actual ? ' aria-current="page"' : ''}>${t}<span></span></a>`).join('')}</div>

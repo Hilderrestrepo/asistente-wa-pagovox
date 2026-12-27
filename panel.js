@@ -1,6 +1,6 @@
 // Chats, Pagos y Pedidos. Los permisos los pone la base: cada dueño solo recibe lo suyo.
 const E = { sec: 'chats', chats: [], pagos: [], pedidos: [], chat: null, msgs: [], pedido: null, busca: '', agente: null, borrador: {}, ocupado: false,
-  f: { chats: '', pagos: '', pedidos: '' }, fecha: { pagos: '', pedidos: '' }, q: { pagos: '', pedidos: '' } };
+  f: { chats: '', pagos: '', pedidos: '', plantillas: '' }, fecha: { pagos: '', pedidos: '' }, q: { pagos: '', pedidos: '' } };
 const TOPE = 500;
 const vista = $('#vista'), ventana = $('#ventana');
 const fallo = (r) => { if (r.error) throw r.error; return r.data; };
@@ -62,8 +62,8 @@ function verChat() {
     const fotos = (m.adjuntos || []).filter((a) => a.media_id).map((a) => `<button type="button" class="texto ver" data-foto="${escapar(E.agente.id + '/' + a.media_id)}">Ver foto</button>`).join('');
     return `<div class="m ${m.autor}"><div>${escapar(m.texto)}</div><small>${{ cliente: 'Cliente', bot: 'Bot', persona: 'Tú' }[m.autor]}, ${cuando(m.enviado_en)}</small>${fotos}</div>`;
   }).join('');
-  const pie = !h ? '<p class="sub">El bot responde este chat. Para escribir tú, pulsa <b>Tomar el chat</b>.</p>'
-    : vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>'
+  const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`
+    : !h ? '<p class="sub">El bot responde este chat. Para escribir tú, pulsa <b>Tomar el chat</b>.</p>'
     : `<form id="envio"><textarea id="texto" aria-label="Tu mensaje" placeholder="Escribe tu mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea><button type="submit">Enviar</button></form>`;
   return `<section class="det" aria-label="Conversación"><header class="cab"><div><button type="button" class="texto volver" data-volver>Volver a los chats</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
     <div>${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="${h ? 'claro' : ''}" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Tomar el chat'}</button></div></header>
@@ -124,7 +124,7 @@ let ultimo = '';
 function pintar(alFinal) {
   numeros();
   const dentro = E.sec === 'chats' ? E.chat : E.sec === 'pedidos' ? E.pedido : null;
-  const html = E.sec === 'pagos' ? verPagos() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
+  const html = E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
   document.body.classList.toggle('chat-abierto', E.sec === 'chats' && !!dentro);
   document.querySelectorAll('[data-sec]').forEach((a) => a.dataset.sec === E.sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (html === ultimo) return;
@@ -169,7 +169,8 @@ const chatPoner = (id, d) => cliente.from('conversaciones').update(d).eq('id', i
 const atender = async (id) => fallo(await cliente.from('alertas').update({ atendida: true }).eq('conversacion_id', id).eq('atendida', false).select('id'));
 
 async function abrirChat(id) { E.chat = id; E.msgs = []; pintar(); try { await traerMensajes(); pintar(true); } catch (e) { console.error(e); avisar('No se pudo abrir el chat.', true); } }
-function irA(sec) { E.sec = ['chats', 'pagos', 'pedidos'].includes(sec) ? sec : 'chats'; pintar(true); }
+const SECCIONES = ['chats', 'pagos', 'pedidos', 'plantillas'];
+function irA(sec) { E.sec = SECCIONES.includes(sec) ? sec : 'chats'; pintar(true); }
 window.addEventListener('hashchange', () => irA(location.hash.slice(1)));
 
 document.addEventListener('click', async (ev) => {
@@ -227,8 +228,9 @@ document.addEventListener('submit', (ev) => {
 });
 
 (async () => {
+  if (document.readyState === 'loading') await new Promise((ok) => document.addEventListener('DOMContentLoaded', ok)); // espera a plantillas.js
   E.sec = location.hash.slice(1) || 'chats';
-  if (!['chats', 'pagos', 'pedidos'].includes(E.sec)) E.sec = 'chats';
+  if (!SECCIONES.includes(E.sec)) E.sec = 'chats';
   pintarMenu(E.sec);
   try {
     const s = await abrirSesion(); if (!s) return;

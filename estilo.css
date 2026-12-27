@@ -71,3 +71,10 @@ button.rojo{color:var(--rojo)}.fila-memoria{display:flex;gap:12px;justify-conten
 .sumas{display:flex;flex-wrap:wrap;gap:4px 22px}.sumas b{font-size:18px;font-variant-numeric:tabular-nums}
 @media(max-width:800px){.fichas button,.conf .tarjeta .fichas button{padding:0 10px}}
 fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;margin-bottom:6px}.opcion{display:flex;gap:11px;align-items:flex-start;margin:0;padding:10px 0;color:var(--tinta);font-size:15px}.opcion input{width:20px;height:20px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--azul)}.opcion .sub{display:block;font-weight:400}.estado-wa{margin-top:10px;font-size:17px}
+.cabeza{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:center}.cabeza>div:first-child{flex:1 1 300px;max-width:640px}.cabeza .fichas{margin:0}
+.nota{padding:12px 16px;border-radius:12px;background:#fff6da}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}.plantilla{display:flex;flex-direction:column;gap:12px;padding:18px}.plantilla h2{font-size:17px;overflow-wrap:anywhere}.plantilla .botones{margin-top:auto}.plantilla .botones .rojo:first-child{margin-left:0}
+.globo{padding:12px 14px;border-radius:14px;background:#ffefbf;border:1px solid #f3d98a;overflow-wrap:anywhere;margin-top:6px}.globo>div{white-space:pre-line}.globo>b,.globo>small{display:block}.globo>b{margin-bottom:4px}.globo>small{margin-top:6px;color:var(--gris);font-size:13px}.globo mark{background:#fff;color:inherit;border-radius:5px;padding:0 5px;font-weight:600}
+.boton-wa{display:block;margin-top:8px;padding:8px;border-radius:8px;background:#fff;text-align:center;font-weight:600;color:var(--azul)}
+.tres{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+@media(max-width:800px){.sec{flex-wrap:wrap}.sec a{flex:1 0 auto;padding:0 8px}}
