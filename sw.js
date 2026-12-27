@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v14';
+const CACHE = 'asistente-wa-v15';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -43,7 +43,7 @@ self.addEventListener('fetch', (event) => {
     fetch(event.request)
       .then((resp) => {
         const copia = resp.clone();
-        caches.open(CACHE).then((c) => c.put(event.request, copia));
+        if (!url.search) caches.open(CACHE).then((c) => c.put(event.request, copia));
         return resp;
       })
       .catch(() => caches.match(event.request))

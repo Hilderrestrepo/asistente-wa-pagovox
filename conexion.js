@@ -1,6 +1,10 @@
 // Conexión del WhatsApp del negocio y a quién le responde el bot.
 const META_APP = '1486603156985445', META_CONFIG = '1527298999283207';
-let conexion = null, sdkListo = false, esperaMeta = null;
+let conexion = null, sdkListo = false, esperaMeta = null, regreso = REGRESO_META;
+// En el celular la ventana aparte de Facebook no siempre devuelve el permiso: se abre en la misma pantalla y vuelve sola.
+const VOLVER_A = location.origin + '/configuracion.html', PENDIENTE = 'conectar_wa';
+const enPantalla = esAndroid || esIphone || abiertaComoApp(), listoMeta = () => sdkListo || enPantalla;
+const EXTRAS_META = { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' };
 
 window.fbAsyncInit = () => { FB.init({ appId: META_APP, autoLogAppEvents: true, xfbml: false, version: 'v25.0' }); sdkListo = true; pintarConexion(); };
 function cargarSdk() {
@@ -19,6 +23,7 @@ const leerNumeros = (t) => {
 const campoNumeros = (id) => `<label for="${id}">Números que pueden probar el bot</label><textarea id="${id}" style="min-height:74px" placeholder="300 123 4567">${escapar((agente.numeros_prueba || []).map(telBonito).join('\n'))}</textarea><p class="sub">Uno por renglón. No pongas el mismo número que vas a conectar.</p>`;
 
 async function cargarConexion() {
+  if (regreso) return terminarRegreso();
   const { data, error } = await cliente.from('conexiones_whatsapp').select('numero,nombre,estado,motivo,conectado_en,desconectado_en').eq('agente_id', agente.id).limit(1);
   if (error) { console.error(error); document.getElementById('conexion').innerHTML = '<p class="error">No se pudo revisar la conexión. Recarga la página.</p>'; return; }
   conexion = data[0] || null;
@@ -27,7 +32,7 @@ async function cargarConexion() {
 
 function pintarConexion(todo) {
   const c = document.getElementById('conexion'), b = document.getElementById('conectarWA');
-  if (b && !todo) { b.disabled = !sdkListo; b.textContent = sdkListo ? 'Conectar mi WhatsApp' : 'Cargando…'; return; }
+  if (b && !todo) { b.disabled = !listoMeta(); b.textContent = listoMeta() ? 'Conectar mi WhatsApp' : 'Cargando…'; return; }
   if (conexion?.estado === 'activa') {
     const m = agente.modo_bot || 'todos';
     const op = (v, t, d) => `<label class="opcion"><input type="radio" name="modo" value="${v}"${m === v ? ' checked' : ''}><span><b>${t}</b><span class="sub">${d}</span></span></label>`;
@@ -43,8 +48,8 @@ function pintarConexion(todo) {
     <p style="margin-top:10px"><b>Antes de empezar</b></p>
     <ul><li>El número debe estar en la app <b>WhatsApp Business</b>, actualizada, y con el celular a la mano.</li><li>Si ese número ya está conectado a otro bot o programa de mensajes, <b>allá deja de funcionar</b>. Primero desconéctalo en el celular: Ajustes, Cuenta, Plataforma de negocios.</li><li>WhatsApp Web se cierra y hay que volver a vincularlo. Las listas de difusión dejan de funcionar.</li></ul>
     ${campoNumeros('numerosPrueba')}
-    <button type="button" id="conectarWA"${sdkListo ? '' : ' disabled'}>${sdkListo ? 'Conectar mi WhatsApp' : 'Cargando…'}</button><div id="mensajeConexion" class="mensaje" role="status"></div>`;
-  cargarSdk();
+    <button type="button" id="conectarWA"${listoMeta() ? '' : ' disabled'}>${listoMeta() ? 'Conectar mi WhatsApp' : 'Cargando…'}</button><div id="mensajeConexion" class="mensaje" role="status"></div>`;
+  if (!enPantalla) cargarSdk();
 }
 
 // La ventana de Meta avisa por aquí qué número se conectó.
@@ -74,13 +79,35 @@ function conectarWhatsApp() {
   const n = leerNumeros(document.getElementById('numerosPrueba').value);
   if (n.malos.length) return mostrar('mensajeConexion', `Revisa este número: ${n.malos[0]}.`, 'error');
   if (!n.buenos.length) return mostrar('mensajeConexion', 'Escribe al menos un número para probar el bot.', 'error');
+  if (enPantalla) return irAMeta(n.buenos);
   esperaMeta = { datos: null, fallo: null };
   mostrar('mensajeConexion', 'Sigue los pasos en la ventana de Facebook.', 'ok');
   // El permiso vence en 30 segundos: se manda al servidor de una vez.
   FB.login((r) => { terminarConexion(r?.authResponse?.code, n.buenos); }, {
     config_id: META_CONFIG, response_type: 'code', override_default_response_type: true,
-    extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' },
+    extras: EXTRAS_META,
   });
+}
+function irAMeta(numeros) {
+  const estado = crypto.randomUUID();
+  try { localStorage.setItem(PENDIENTE, JSON.stringify({ estado, numeros, agente: agente.id, hasta: Date.now() + 36e5 })); }
+  catch (_) { return mostrar('mensajeConexion', 'Tu navegador no deja guardar datos. Abre esta página en Chrome, sin modo incógnito.', 'error'); }
+  document.getElementById('conectarWA').disabled = true;
+  mostrar('mensajeConexion', 'Abriendo Facebook… Al terminar vuelves solo a esta página.', 'ok');
+  location.href = 'https://www.facebook.com/v25.0/dialog/oauth?' + new URLSearchParams({ client_id: META_APP, config_id: META_CONFIG, response_type: 'code', override_default_response_type: 'true', redirect_uri: VOLVER_A, state: estado, extras: JSON.stringify(EXTRAS_META) });
+}
+// El permiso vence en 30 segundos: es lo primero que se hace al volver.
+async function terminarRegreso() {
+  const q = regreso; regreso = null;
+  let p = null; try { p = JSON.parse(localStorage.getItem(PENDIENTE)); localStorage.removeItem(PENDIENTE); } catch (_) { /* sin datos guardados */ }
+  const fin = async (t, clase) => { await refrescarAgente(); mostrar('mensajeConexion', t, clase); };
+  if (!q.get('code')) return fin('No se conectó. Saliste de Facebook antes de terminar.', 'error');
+  if (!p || p.estado !== q.get('state') || p.agente !== agente.id || p.hasta < Date.now()) return fin('No pudimos comprobar esta conexión. Tócala otra vez y termina los pasos sin cambiar de cuenta.', 'error');
+  document.getElementById('conexion').innerHTML = '<p><b>Conectando tu WhatsApp…</b></p><p class="sub">No cierres esta página. Son unos segundos.</p>';
+  try {
+    const j = await pedirServidor({ accion: 'conectar', code: q.get('code'), regreso: true, numeros_prueba: p.numeros });
+    await fin(`Listo, ${j.numero || 'tu número'} quedó conectado. Escríbele desde un número de prueba.`, 'ok');
+  } catch (e) { console.error(e); await fin(e.amable || 'No se pudo conectar. Revisa tu internet e inténtalo otra vez.', 'error'); }
 }
 async function terminarConexion(code, numeros) {
   if (!code) { const f = esperaMeta?.fallo; esperaMeta = null; return mostrar('mensajeConexion', 'No se conectó' + (f ? ': ' + f : '. Cerraste la ventana antes de terminar.'), 'error'); }

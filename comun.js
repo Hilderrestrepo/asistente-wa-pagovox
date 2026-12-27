@@ -1,6 +1,13 @@
 // Lo que comparten todas las páginas: conexión, sesión, menú y utilidades.
 const SUPABASE_URL = 'https://loolmnaqyvyxkfjlvvja.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_UJkSzsk35-JqHWZgQzUaRQ_jXtI17lD';
+// Vuelta de Facebook después de conectar el WhatsApp desde el celular. Se quita de la dirección de una vez.
+const REGRESO_META = (() => {
+  const q = new URLSearchParams(location.search);
+  if (!/configuracion\.html$/.test(location.pathname) || !q.has('state') || !(q.has('code') || q.has('error'))) return null;
+  history.replaceState(null, '', 'configuracion.html#conexion');
+  return q;
+})();
 const cliente = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 const $ = (s, d = document) => d.querySelector(s);
