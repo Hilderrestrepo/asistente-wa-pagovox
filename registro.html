@@ -34,6 +34,15 @@
     <label for="claveLogin">Contraseña</label>
     <div class="campo-clave"><input id="claveLogin" type="password" required><button type="button" class="ojo" data-objetivo="claveLogin" aria-label="Mostrar u ocultar contraseña">Mostrar</button></div>
     <button type="submit">Entrar</button>
+    <button class="texto" id="olvide" type="button">Olvidé mi contraseña</button>
+  </form>
+
+  <form id="formOlvide" class="oculto" action="javascript:void(0)">
+    <p class="sub">Escribe tu correo y te enviamos un enlace para poner una contraseña nueva.</p>
+    <label for="correoOlvide">Correo</label>
+    <input id="correoOlvide" type="email" autocomplete="email" required>
+    <button type="submit">Enviar enlace</button>
+    <button class="texto" id="volverEntrar" type="button">Volver a entrar</button>
   </form>
 
   <button class="texto alternar" id="alternar" type="button">Ya tengo cuenta, entrar</button>
@@ -53,7 +62,7 @@
   const mensaje = document.getElementById('mensaje');
   const mostrar = (texto, clase) => { mensaje.textContent = texto; mensaje.className = 'mensaje ' + clase; };
 
-  const enEspanol = (e) => ({ invalid_credentials: 'El correo o la contraseña no coinciden.', email_not_confirmed: 'Falta confirmar tu correo. Abre el mensaje que te enviamos.', user_already_exists: 'Ese correo ya tiene cuenta. Pulsa «Ya tengo cuenta, entrar».', weak_password: 'Esa contraseña es muy fácil. Prueba con una más larga.', over_email_send_rate_limit: 'Se enviaron muchos correos seguidos. Espera un rato e inténtalo otra vez.' }[e.code] || 'No se pudo completar. Revisa los datos e inténtalo otra vez.');
+  const enEspanol = (e) => ({ invalid_credentials: 'El correo o la contraseña no coinciden.', email_not_confirmed: 'Falta confirmar tu correo. Abre el mensaje que te enviamos.', user_already_exists: 'Ese correo ya tiene cuenta. Pulsa «Ya tengo cuenta, entrar».', weak_password: 'Esa contraseña es muy fácil. Prueba con una más larga.', over_email_send_rate_limit: 'Se enviaron muchos correos seguidos. Espera un rato e inténtalo otra vez.', over_request_rate_limit: 'Hubo muchos intentos seguidos. Espera un rato e inténtalo otra vez.', email_address_not_authorized: 'Todavía no podemos enviar correos a esa dirección. Escríbele a soporte.' }[e.code] || 'No se pudo completar. Revisa los datos e inténtalo otra vez.');
 
   document.getElementById('alternar').addEventListener('click', () => {
     const registro = document.getElementById('formRegistro');
@@ -65,6 +74,29 @@
     document.getElementById('alternar').textContent = enRegistro ? 'No tengo cuenta, crear una' : 'Ya tengo cuenta, entrar';
     mensaje.textContent = '';
   });
+
+  function verFormulario(id, titulo) {
+    ['formRegistro', 'formLogin', 'formOlvide'].forEach((f) => document.getElementById(f).classList.toggle('oculto', f !== id));
+    document.getElementById('titulo').textContent = titulo;
+    document.getElementById('alternar').classList.toggle('oculto', id === 'formOlvide');
+    mensaje.textContent = '';
+  }
+  document.getElementById('olvide').addEventListener('click', () => {
+    verFormulario('formOlvide', 'Recuperar contraseña');
+    document.getElementById('correoOlvide').value = document.getElementById('correoLogin').value;
+    document.getElementById('correoOlvide').focus();
+  });
+  document.getElementById('volverEntrar').addEventListener('click', () => verFormulario('formLogin', 'Entrar'));
+  document.getElementById('formOlvide').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!cliente) return mostrar('No se pudo cargar el sistema. Recarga la página e inténtalo de nuevo.', 'error');
+    const boton = e.target.querySelector('[type=submit]'); boton.disabled = true;
+    const { error } = await cliente.auth.resetPasswordForEmail(document.getElementById('correoOlvide').value.trim(), { redirectTo: new URL('clave.html', location.href).href });
+    boton.disabled = false;
+    if (error) return mostrar(enEspanol(error), 'error');
+    mostrar('Si ese correo tiene cuenta, te llega un enlace en unos minutos. Revisa también el correo no deseado.', 'ok');
+  });
+  if (location.hash === '#olvide') document.getElementById('alternar').click(), document.getElementById('olvide').click();
 
   document.getElementById('formRegistro').addEventListener('submit', async (e) => {
     e.preventDefault();

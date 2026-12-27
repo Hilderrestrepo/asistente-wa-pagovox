@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Asistente WA PagoVox - Contraseña nueva</title>
+<meta name="theme-color" content="#121a3e">
+<link rel="icon" href="icono-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="entrada"><div class="tarjeta">
+  <div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div></div>
+  <h1>Contraseña nueva</h1>
+  <form id="formClave" class="oculto" action="javascript:void(0)">
+    <p class="sub" id="quien" style="margin-top:8px"></p>
+    <label for="clave">Contraseña (mínimo 8 caracteres)</label>
+    <div class="campo-clave"><input id="clave" type="password" minlength="8" autocomplete="new-password" required><button type="button" class="ojo" aria-label="Mostrar u ocultar contraseña">Mostrar</button></div>
+    <button type="submit">Guardar contraseña</button>
+  </form>
+  <div id="mensaje" class="mensaje" role="status">Revisando el enlace…</div>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comun.js"></script>
+<script>
+  const decir = (t, c) => { $('#mensaje').innerHTML = t; $('#mensaje').className = 'mensaje ' + (c || ''); };
+  const vencido = 'Este enlace ya se usó o venció. <a href="registro.html#olvide">Pide uno nuevo</a>.';
+  (async () => {
+    const mal = /error/.test(location.hash + location.search);
+    if (!cliente) return decir('No se pudo cargar el sistema. Revisa tu internet y recarga la página.', 'error');
+    const { data } = await cliente.auth.getSession();
+    if (mal || !data.session) return decir(vencido, 'error');
+    $('#quien').textContent = 'Cuenta: ' + data.session.user.email;
+    $('#formClave').classList.remove('oculto'); decir(''); $('#clave').focus();
+  })();
+  $('.ojo').addEventListener('click', (e) => { const c = $('#clave'); c.type = c.type === 'password' ? 'text' : 'password'; e.target.textContent = c.type === 'password' ? 'Mostrar' : 'Ocultar'; });
+  $('#formClave').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = e.target.querySelector('[type=submit]'); b.disabled = true;
+    const { error } = await cliente.auth.updateUser({ password: $('#clave').value });
+    b.disabled = false;
+    if (error) { console.error(error); return decir(({ same_password: 'Esa es la contraseña que ya tenías. Escribe una distinta.', weak_password: 'Esa contraseña es muy fácil. Prueba con una más larga.', session_not_found: vencido }[error.code]) || 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
+    decir('Contraseña guardada. Abriendo tu panel…', 'ok');
+    setTimeout(() => location.replace('panel.html'), 1200);
+  });
+</script>
+</body>
+</html>
