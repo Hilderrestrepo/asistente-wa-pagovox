@@ -5,37 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Asistente WA PagoVox - Mi agente</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1f7a4d">
+<meta name="theme-color" content="#121a3e">
 <link rel="icon" href="icono-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<style>
-  body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 24px; }
-  .caja { max-width: 640px; margin: 0 auto 24px; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
-  h1 { font-size: 20px; margin: 0 0 8px; }
-  h2 { font-size: 16px; margin: 0 0 12px; }
-  label { display: block; font-size: 14px; margin: 12px 0 4px; }
-  input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font: inherit; }
-  textarea { min-height: 100px; }
-  button { margin-top: 14px; padding: 10px 16px; border: 0; border-radius: 8px; background: #1f7a4d; color: #fff; font-size: 15px; cursor: pointer; }
-  button.secundario { background: #555; }
-  .mensaje { margin-top: 12px; font-size: 14px; }
-  .error { color: #b00020; }
-  .ok { color: #1f7a4d; }
-  .oculto { display: none; }
-  ul { padding-left: 18px; font-size: 14px; }
-  .sesion { font-size: 13px; color: #555; }
-</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="estilo.css">
 </head>
 <body>
 
-<div class="caja" id="contenedorSesion">
-  <p>Cargando tu sesión…</p>
-</div>
-
+<div class="app"><nav id="menu" aria-label="Secciones"></nav><main><div class="hoja conf">
+<div id="contenedorSesion"><p>Cargando…</p></div>
 <div id="contenedorApp" class="oculto">
-  <div class="caja">
+  <h1>Mi agente</h1>
+  <div class="tarjeta">
     <div class="sesion" id="infoSesion"></div>
-    <h1>Mi agente</h1>
+    <h2>Datos y forma de responder</h2>
     <div id="mensajeAgente" class="mensaje"></div>
 
     <form id="formAgente">
@@ -51,7 +35,7 @@
     </form>
   </div>
 
-  <div class="caja">
+  <div class="tarjeta">
     <h2>Catálogo</h2>
     <p style="font-size:14px">Sube un CSV con estas columnas en la primera fila: <b>nombre,precio,categoria,presentacion,disponible</b>. Disponible: <b>si</b> o <b>no</b>.</p>
     <input type="file" id="archivoCatalogo" accept=".csv">
@@ -61,7 +45,7 @@
     <ul id="listaProductos"><li>Ninguno todavía.</li></ul>
   </div>
 
-  <div class="caja">
+  <div class="tarjeta">
     <h2>Memorias</h2>
     <p style="font-size:14px">Políticas, horarios, envíos o cualquier regla que el agente debe conocer.</p>
     <label for="tituloMemoria">Título</label>
@@ -73,16 +57,15 @@
     <ul id="listaMemorias"><li>Ninguna todavía.</li></ul>
   </div>
 
-  <div class="caja">
+  <div class="tarjeta">
     <button type="button" class="secundario" id="botonSalir">Cerrar sesión</button>
   </div>
 </div>
+</div></main></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comun.js"></script>
 <script>
-  const SUPABASE_URL = 'https://loolmnaqyvyxkfjlvvja.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_UJkSzsk35-JqHWZgQzUaRQ_jXtI17lD';
-  const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   let usuario = null;
   let agente = null;
@@ -92,16 +75,13 @@
     el.textContent = texto;
     el.className = 'mensaje ' + clase;
   };
-  const escapar = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   async function cargarSesion() {
-    const { data } = await cliente.auth.getSession();
-    if (!data.session) {
-      document.getElementById('contenedorSesion').innerHTML =
-        '<p>Necesitas iniciar sesión. <a href="registro.html">Ir a entrar</a></p>';
-      return;
-    }
-    usuario = data.session.user;
+    pintarMenu('agente');
+    try {
+      const s = await abrirSesion(); if (!s) return;
+      usuario = s.usuario; agente = s.agente;
+    } catch (e) { console.error(e); document.getElementById('contenedorSesion').textContent = 'No se pudo cargar. Revisa tu internet y recarga la página.'; return; }
     document.getElementById('contenedorSesion').classList.add('oculto');
     document.getElementById('contenedorApp').classList.remove('oculto');
     document.getElementById('infoSesion').textContent = 'Sesión: ' + usuario.email;
@@ -109,19 +89,6 @@
   }
 
   async function cargarAgente() {
-    const { data, error } = await cliente.from('agentes').select('*').eq('dueno_id', usuario.id).limit(1);
-    if (error) return mostrar('mensajeAgente', error.message, 'error');
-    agente = data && data[0] ? data[0] : null;
-
-    if (!agente) {
-      // Primera vez: crea el agente a partir de la plantilla vacía.
-      const { data: nuevo, error: errNuevo } = await cliente.from('agentes')
-        .insert({ nombre: 'Mi agente', negocio: usuario.user_metadata?.nombre || 'Mi negocio', dueno_id: usuario.id })
-        .select().single();
-      if (errNuevo) return mostrar('mensajeAgente', errNuevo.message, 'error');
-      agente = nuevo;
-    }
-
     document.getElementById('nombreNegocio').value = agente.negocio || '';
     document.getElementById('nombreAgente').value = agente.nombre || '';
     document.getElementById('prompt').value = agente.prompt || '';
@@ -204,7 +171,6 @@
   });
 
   cargarSesion();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>

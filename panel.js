@@ -1,0 +1,212 @@
+// Chats, Pagos y Pedidos. Los permisos los pone la base: cada dueño solo recibe lo suyo.
+const E = { sec: 'chats', chats: [], pagos: [], pedidos: [], chat: null, msgs: [], pedido: null, busca: '', agente: null, borrador: {}, ocupado: false };
+const vista = $('#vista'), ventana = $('#ventana');
+const fallo = (r) => { if (r.error) throw r.error; return r.data; };
+const enHumano = (c) => c.estado === 'humano' && (!c.pausa_hasta || new Date(c.pausa_hasta) > new Date());
+const urge = (c) => !!c.alerta || (enHumano(c) && c.autor === 'cliente');
+const nombreDe = (c) => c?.nombre || telBonito(c?.telefono) || 'Cliente';
+const iniciales = (c) => c.nombre ? c.nombre.trim().split(/\s+/).slice(0, 2).map((x) => [...x][0]).join('').toUpperCase() : (c.telefono || '').slice(-2);
+const etiqueta = (p) => 'Pedido ' + p.numero;
+const vencio = (c) => !c.ultimo_cliente || Date.now() - new Date(c.ultimo_cliente) > 864e5;
+
+async function traer() {
+  const [c, p, q] = await Promise.all([
+    cliente.rpc('panel_chats'),
+    cliente.from('pagos').select('*, cotizaciones(numero,total), conversaciones(clientes(nombre,telefono))').order('creado_en', { ascending: false }).limit(300),
+    cliente.from('cotizaciones').select('*, pagos(*), conversaciones(clientes(nombre,telefono))').in('estado', ['abierta', 'confirmada', 'pagada']).order('creado_en', { ascending: false }).limit(300),
+  ]);
+  E.chats = fallo(c); E.pagos = fallo(p); E.pedidos = fallo(q);
+  if (E.chat) await traerMensajes();
+}
+async function traerMensajes() {
+  const id = E.chat;
+  const m = fallo(await cliente.from('mensajes').select('id,autor,texto,adjuntos,enviado_en').eq('conversacion_id', id).order('enviado_en', { ascending: false }).limit(150));
+  if (id === E.chat) E.msgs = m.reverse();
+}
+
+const grupoDe = (p) => p.entregado_en ? 4 : p.enviado_en ? 2 : p.cobrado_en ? 0 : (p.estado !== 'abierta' || p.pagos.length) ? 1 : 3;
+const GRUPOS = [['Listos para enviar', 'verde'], ['Por cobrar', 'ocre'], ['En camino', ''], ['Cotizando', ''], ['Entregados', '']];
+
+function numeros() {
+  const n = { chats: E.chats.filter(urge).length, pagos: E.pagos.filter((p) => p.estado === 'por_revisar').length, pedidos: E.pedidos.filter((p) => grupoDe(p) === 0).length };
+  for (const k in n) { const s = $(`[data-sec=${k}] span`); if (s) s.textContent = n[k] || ''; }
+}
+
+function verChats() {
+  const q = E.busca.toLowerCase(), qn = q.replace(/\D/g, '');
+  const l = E.chats.filter((c) => !q || (c.nombre || '').toLowerCase().includes(q) || (qn && c.telefono.includes(qn)));
+  const g = [['Te necesitan a ti', l.filter(urge), 'rojo', 'urge'], ['Los atiendes tú', l.filter((c) => !urge(c) && enHumano(c)), '', ''], ['Los atiende el bot', l.filter((c) => !urge(c) && !enHumano(c)), '', '']];
+  const filas = g.filter((x) => x[1].length).map(([t, cs, col, cl]) => `<h2 class="g ${col}">${t}</h2>` + cs.map((c) => `<button type="button" class="fila ${cl}" data-chat="${c.id}" aria-pressed="${c.id === E.chat}"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(c))}</span><time>${cuando(c.enviado_en || c.ultima_actividad, true)}</time></span><span class="sub corta">${c.autor === 'bot' ? 'Bot: ' : c.autor === 'persona' ? 'Tú: ' : ''}${escapar(c.texto)}</span>${c.alerta ? `<span class="fuerte rojo">${escapar(c.alerta)}</span>` : ''}</span></button>`).join('')).join('');
+  const vacio = E.chats.length ? '<p class="vacio">Nadie coincide con esa búsqueda.</p>' : `<p class="vacio"><b>Todavía no hay chats</b>${E.agente.phone_number_id ? 'Cuando un cliente escriba, aparece aquí.' : 'Tu WhatsApp aún no está conectado. Mientras tanto, prepara tu catálogo en Mi agente.'}</p>`;
+  return `<section class="lista" aria-label="Lista de chats"><h1>Chats</h1><div class="busca"><label for="busca">Buscar</label><input id="busca" type="search" placeholder="Nombre o celular" value="${escapar(E.busca)}"></div><div id="filas">${filas || vacio}</div></section>${verChat()}`;
+}
+function verChat() {
+  const c = E.chats.find((x) => x.id === E.chat);
+  if (!c) return '<section class="det"><p class="vacio"><b>Elige un chat</b>Aquí verás la conversación.</p></section>';
+  const h = enHumano(c), ped = E.pedidos.find((p) => p.conversacion_id === c.id);
+  const estado = !h ? 'Lo atiende el bot' : c.pausa_hasta ? 'Bot en pausa hasta las ' + horaDe(c.pausa_hasta) : 'Lo atiendes tú. El bot está en pausa.';
+  const ms = E.msgs.map((m) => {
+    const fotos = (m.adjuntos || []).filter((a) => a.media_id).map((a) => `<button type="button" class="texto ver" data-foto="${escapar(E.agente.id + '/' + a.media_id)}">Ver foto</button>`).join('');
+    return `<div class="m ${m.autor}"><div>${escapar(m.texto)}</div><small>${{ cliente: 'Cliente', bot: 'Bot', persona: 'Tú' }[m.autor]}, ${cuando(m.enviado_en)}</small>${fotos}</div>`;
+  }).join('');
+  const pie = !h ? '<p class="sub">El bot responde este chat. Para escribir tú, pulsa <b>Tomar el chat</b>.</p>'
+    : vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>'
+    : `<form id="envio"><textarea id="texto" aria-label="Tu mensaje" placeholder="Escribe tu mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea><button type="submit">Enviar</button></form>`;
+  return `<section class="det" aria-label="Conversación"><header class="cab"><div><button type="button" class="texto volver" data-volver>Volver a los chats</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
+    <div>${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="${h ? 'claro' : ''}" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Tomar el chat'}</button></div></header>
+    <div class="msgs" id="msgs">${ms || '<p class="sub">Sin mensajes.</p>'}</div><div class="escribe">${pie}</div></section>`;
+}
+
+const fotoDe = (p, chica) => p.foto ? `<button type="button" class="foto ${chica ? 'chica' : ''}" data-foto="${escapar(p.foto)}" aria-label="Ver el comprobante en grande"><span>Ver foto</span></button>` : `<div class="foto ${chica ? 'chica' : ''}" style="display:grid;place-items:center;text-align:center">Sin foto</div>`;
+function avisoPago(p) {
+  if (!p.cotizaciones) return ['Pagó sin tener un pedido abierto', 'ocre'];
+  const ped = E.pedidos.find((x) => x.id === p.cotizacion_id);
+  const suma = (ped?.pagos || []).filter((x) => x.estado !== 'rechazado').reduce((s, x) => s + Number(x.monto), 0);
+  const falta = Number(p.cotizaciones.total) - suma;
+  return !ped ? ['', ''] : falta > 0 ? ['Es un abono: faltan ' + pesos(falta), 'ocre'] : falta < 0 ? ['Sobran ' + pesos(-falta), 'ocre'] : ['Cubre todo el pedido', 'verde'];
+}
+function verPagos() {
+  const quien = (p) => escapar(nombreDe(p.conversaciones?.clientes)) + (p.cotizaciones ? ', pedido ' + p.cotizaciones.numero : '');
+  const pend = E.pagos.filter((p) => p.estado === 'por_revisar'), rev = E.pagos.filter((p) => p.estado !== 'por_revisar').slice(0, 50);
+  const datos = (p) => [p.banco, p.fecha_comprobante, p.referencia ? 'Ref. ' + p.referencia : ''].filter(Boolean).map(escapar).join(', ');
+  const lista = pend.map((p) => { const [t, col] = avisoPago(p); return `<article class="pago">${fotoDe(p)}<div class="datos"><div class="valor">${pesos(p.monto)}</div><div style="font-weight:600">${quien(p)}</div><div class="sub">${datos(p) || 'Sin datos del banco'}</div><div class="sub">Llegó al chat ${cuando(p.creado_en)}</div><div class="fuerte ${col}">${t}</div></div>
+    <div class="acc"><button type="button" class="si" data-pago="${p.id}" data-a="confirmado">Sí llegó</button><button type="button" class="no" data-pago="${p.id}" data-a="rechazado">No llegó</button><button type="button" class="texto" data-mover="${p.id}">Es de otro pedido</button></div></article>`; }).join('');
+  const hechos = rev.map((p) => `<article class="pago">${fotoDe(p, true)}<div class="datos"><div style="font-size:18px;font-weight:800">${pesos(p.monto)}</div><div>${quien(p)}</div><div class="fuerte ${p.estado === 'confirmado' ? 'verde' : 'rojo'}">${p.estado === 'confirmado' ? 'Sí llegó' : 'No llegó'}${p.revisado_en ? ', ' + cuando(p.revisado_en) : ''}</div></div><button type="button" class="texto" data-pago="${p.id}" data-a="por_revisar">Deshacer</button></article>`).join('');
+  return `<div class="hoja pila"><header><h1>¿Llegó la plata?</h1><p class="sub" style="margin-top:6px">Revisa tu banco y marca cada comprobante. El cliente no recibe ningún mensaje al marcarlo.</p></header>
+    <section class="tarjeta" aria-label="Por revisar">${lista || '<p class="vacio"><b>No hay pagos por revisar</b>Cuando un cliente mande un comprobante, aparece aquí.</p>'}</section>
+    ${rev.length ? `<section class="pila" style="gap:12px"><h2>Ya revisados</h2><div class="tarjeta">${hechos}</div></section>` : ''}</div>`;
+}
+
+function verPedidos() {
+  const filas = GRUPOS.map(([t, col], i) => { const ps = E.pedidos.filter((p) => grupoDe(p) === i).slice(0, i === 4 ? 30 : 300); return ps.length ? `<h2 class="g ${col}">${t}</h2>` + ps.map((p) => `<button type="button" class="fila" data-pedido="${p.id}" aria-pressed="${p.id === E.pedido}"><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(p.conversaciones?.clientes))}</span><span>${pesos(p.total)}</span></span><span class="sub">${etiqueta(p)}, ${cuando(p.creado_en)}</span></span></button>`).join('') : ''; }).join('');
+  return `<section class="lista" aria-label="Lista de pedidos"><h1>Pedidos</h1>${filas || '<p class="vacio"><b>Todavía no hay pedidos</b>Cuando el bot haga una cotización, aparece aquí.</p>'}</section>${verPedido()}`;
+}
+function verPedido() {
+  const p = E.pedidos.find((x) => x.id === E.pedido);
+  if (!p) return '<section class="det"><p class="vacio"><b>Elige un pedido</b>Aquí verás los productos y los pagos.</p></section>';
+  const cl = p.conversaciones?.clientes, campos = [['cobrado_en', 'Cobrado'], ['enviado_en', 'Enviado'], ['entregado_en', 'Entregado']];
+  const nivel = p.entregado_en ? 3 : p.enviado_en ? 2 : p.cobrado_en ? 1 : 0;
+  const pasos = campos.map(([, t], i) => `<button type="button" class="${nivel > i ? 'hecho' : nivel === i ? 'sigue' : ''}" aria-pressed="${nivel > i}" data-paso="${i}" ${i > nivel ? 'disabled' : ''}>${t}<small>${nivel > i ? (p[campos[i][0]] ? cuando(p[campos[i][0]]) : 'Listo') : nivel === i ? 'Pulsa para marcar' : 'Pendiente'}</small></button>`).join('');
+  const buenos = p.pagos.filter((x) => x.estado !== 'rechazado'), falta = Number(p.total) - buenos.reduce((s, x) => s + Number(x.monto), 0);
+  const e = { por_revisar: ['Por revisar', 'ocre'], confirmado: ['Sí llegó', 'verde'], rechazado: ['No llegó', 'rojo'] };
+  return `<section class="det" style="overflow-y:auto" aria-label="Detalle del pedido"><div class="hoja pila"><button type="button" class="texto volver" data-volver style="align-self:flex-start">Volver a los pedidos</button>
+    <header style="display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center"><div><h1>${escapar(nombreDe(cl))}</h1><p class="sub">${etiqueta(p)}, ${cuando(p.creado_en)} · ${telBonito(cl?.telefono)}</p></div><a href="#chats" data-irchat="${p.conversacion_id}">Abrir el chat</a></header>
+    <div class="pasos" role="group" aria-label="Estado del pedido">${pasos}</div>
+    <div class="partes"><div class="tarjeta"><table><thead><tr><th scope="col">Cant.</th><th scope="col">Producto</th><th scope="col" class="der">Valor</th></tr></thead><tbody>${(p.items || []).map((i) => `<tr><td><b>${escapar(i.cantidad)}</b></td><th scope="row">${escapar(i.nombre)}</th><td class="der">${pesos(i.precio * i.cantidad)}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><th scope="row">Total</th><td class="der">${pesos(p.total)}</td></tr></tfoot></table></div>
+    <div><h3>Pagos de este pedido</h3>${p.pagos.map((x) => `<div class="tarjeta recibo">${fotoDe(x, true)}<div><div style="font-size:18px;font-weight:800">${pesos(x.monto)}</div><div class="sub">${escapar(x.banco || 'Sin banco')}</div><div class="fuerte ${e[x.estado][1]}">${e[x.estado][0]}</div></div></div>`).join('') || '<p class="sub" style="margin-top:8px">No hay comprobantes guardados.</p>'}
+    ${p.pagos.length ? `<p style="margin-top:12px;font-weight:700">${falta > 0 ? 'Faltan ' + pesos(falta) : falta < 0 ? 'Sobran ' + pesos(-falta) : 'Los comprobantes cubren el total'}</p>` : ''}</div></div></div></section>`;
+}
+
+let ultimo = '';
+function pintar(alFinal) {
+  numeros();
+  const dentro = E.sec === 'chats' ? E.chat : E.sec === 'pedidos' ? E.pedido : null;
+  const html = E.sec === 'pagos' ? verPagos() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
+  document.body.classList.toggle('chat-abierto', E.sec === 'chats' && !!dentro);
+  document.querySelectorAll('[data-sec]').forEach((a) => a.dataset.sec === E.sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (html === ultimo) return;
+  ultimo = html;
+  // Se conserva lo que el dueño está escribiendo y hasta dónde había bajado.
+  const act = document.activeElement, foco = act?.id, sel = [act?.selectionStart, act?.selectionEnd];
+  const m0 = $('#msgs'), abajo = !m0 || m0.scrollHeight - m0.scrollTop - m0.clientHeight < 60, y = m0?.scrollTop, yl = $('.lista')?.scrollTop, yd = $('.det')?.scrollTop;
+  vista.innerHTML = html;
+  const m1 = $('#msgs'); if (m1) m1.scrollTop = alFinal || abajo ? m1.scrollHeight : y;
+  if (yl && $('.lista')) $('.lista').scrollTop = yl;
+  if (yd && !alFinal && $('.det')) $('.det').scrollTop = yd;
+  if (foco === 'texto' || foco === 'busca') { const n = $('#' + foco); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(...sel); } catch (_) { /* no aplica */ } } }
+  miniaturas();
+}
+const enlaces = {};
+async function enlaceFoto(ruta) {
+  if (enlaces[ruta] && enlaces[ruta].hasta > Date.now()) return enlaces[ruta].url;
+  const { data } = await cliente.storage.from('fotos').createSignedUrl(ruta, 3600);
+  if (!data?.signedUrl) return null;
+  enlaces[ruta] = { url: data.signedUrl, hasta: Date.now() + 3e6 };
+  return data.signedUrl;
+}
+function miniaturas() {
+  document.querySelectorAll('button.foto').forEach(async (b) => {
+    const u = await enlaceFoto(b.dataset.foto);
+    if (!u) return;
+    const i = new Image(); i.alt = ''; i.onload = () => b.replaceChildren(i); i.src = u;
+  });
+}
+
+async function hacer(boton, tarea, bien) {
+  if (E.ocupado) return;
+  E.ocupado = true; if (boton) boton.disabled = true;
+  try { await tarea(); if (bien) avisar(bien); }
+  catch (e) { console.error(e); avisar(e.amable || 'No se pudo guardar. Revisa tu internet e inténtalo otra vez.', true); }
+  try { await traer(); } catch (e) { console.error(e); }
+  E.ocupado = false; ultimo = ''; pintar();
+}
+// Si la base no cambió ninguna fila, no se da por hecho.
+const cambio = (r) => { if (!fallo(r).length) throw new Error('sin cambios'); };
+const chatPoner = (id, d) => cliente.from('conversaciones').update(d).eq('id', id).select('id');
+const atender = async (id) => fallo(await cliente.from('alertas').update({ atendida: true }).eq('conversacion_id', id).eq('atendida', false).select('id'));
+
+async function abrirChat(id) { E.chat = id; E.msgs = []; pintar(); try { await traerMensajes(); pintar(true); } catch (e) { console.error(e); avisar('No se pudo abrir el chat.', true); } }
+function irA(sec) { E.sec = ['chats', 'pagos', 'pedidos'].includes(sec) ? sec : 'chats'; pintar(true); }
+window.addEventListener('hashchange', () => irA(location.hash.slice(1)));
+
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button,a'); if (!b) return;
+  const d = b.dataset;
+  if (d.sec && d.sec === E.sec) { E.chat = E.pedido = null; pintar(); }
+  else if (d.chat) abrirChat(d.chat);
+  else if (d.irchat) abrirChat(d.irchat);
+  else if (d.pedido || d.irpedido) { E.pedido = d.pedido || d.irpedido; if (d.pedido) pintar(true); }
+  else if ('volver' in d) { E.sec === 'chats' ? E.chat = null : E.pedido = null; pintar(); }
+  else if (d.tomar) hacer(b, async () => { cambio(await chatPoner(d.tomar, { estado: 'humano', pausa_hasta: null })); await atender(d.tomar); }, 'El chat es tuyo. El bot quedó en pausa.');
+  else if (d.devolver) hacer(b, async () => { cambio(await chatPoner(d.devolver, { estado: 'bot', pausa_hasta: null })); await atender(d.devolver); }, 'El bot vuelve a responder este chat.');
+  else if (d.atendido) hacer(b, () => atender(d.atendido), 'Listo.');
+  else if (d.pago) hacer(b, async () => cambio(await cliente.from('pagos').update({ estado: d.a, revisado_en: d.a === 'por_revisar' ? null : new Date().toISOString() }).eq('id', d.pago).select('id')), { confirmado: 'Pago confirmado.', rechazado: 'Marcado como no recibido.', por_revisar: 'Volvió a pagos por revisar.' }[d.a]);
+  else if (d.mover) elegirPedido(d.mover);
+  else if (d.destino !== undefined) { ventana.close(); hacer(null, async () => cambio(await cliente.from('pagos').update({ cotizacion_id: d.destino || null }).eq('id', d.de).select('id')), 'Pago movido.'); }
+  else if ('cerrar' in d) ventana.close();
+  else if (d.paso) {
+    const p = E.pedidos.find((x) => x.id === E.pedido), i = Number(d.paso), c = ['cobrado_en', 'enviado_en', 'entregado_en'], quitar = !!p[c[i]] || c.slice(i + 1).some((k) => p[k]);
+    // Quitar un paso también quita los que siguen.
+    hacer(b, async () => cambio(await cliente.from('cotizaciones').update(quitar ? Object.fromEntries(c.slice(i).map((k) => [k, null])) : { [c[i]]: new Date().toISOString() }).eq('id', p.id).select('id')));
+  }
+  else if (d.foto) {
+    const u = await enlaceFoto(d.foto);
+    ventana.innerHTML = (u ? `<img src="${escapar(u)}" alt="Foto enviada por el cliente">` : '<p style="margin-bottom:14px">Esta foto no quedó guardada. Puedes verla en WhatsApp.</p>') + '<button type="button" class="claro" data-cerrar>Cerrar</button>';
+    ventana.showModal();
+  }
+});
+function elegirPedido(id) {
+  const pago = E.pagos.find((p) => p.id === id);
+  const op = E.pedidos.filter((p) => p.id !== pago.cotizacion_id && !p.entregado_en).sort((a, b) => (b.conversacion_id === pago.conversacion_id) - (a.conversacion_id === pago.conversacion_id)).slice(0, 40);
+  ventana.innerHTML = `<h2>¿De qué pedido es el pago de ${pesos(pago.monto)}?</h2><div style="max-height:55vh;overflow:auto;margin:14px 0">${op.map((p) => `<button type="button" class="fila" data-de="${id}" data-destino="${p.id}"><span class="cuerpo"><span class="linea1"><span>${escapar(nombreDe(p.conversaciones?.clientes))}</span><span>${pesos(p.total)}</span></span><span class="sub">${etiqueta(p)}, ${cuando(p.creado_en)}</span></span></button>`).join('') || '<p class="sub">No hay otros pedidos abiertos.</p>'}</div>${pago.cotizacion_id ? `<button type="button" class="texto" data-de="${id}" data-destino="">Dejarlo sin pedido</button> ` : ''}<button type="button" class="claro" data-cerrar>Cancelar</button>`;
+  ventana.showModal();
+}
+document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'busca') { E.busca = ev.target.value; pintar(); }
+  if (ev.target.id === 'texto') E.borrador[E.chat] = ev.target.value;
+});
+document.addEventListener('submit', (ev) => {
+  if (ev.target.id !== 'envio') return;
+  ev.preventDefault();
+  const id = E.chat, texto = (E.borrador[id] || '').trim();
+  if (!texto) return;
+  hacer($('#envio button'), async () => {
+    const { data } = await cliente.auth.getSession();
+    const r = await fetch(SUPABASE_URL + '/functions/v1/panel', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + data.session?.access_token }, body: JSON.stringify({ conversacion_id: id, texto }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error('envío'), { amable: j.error });
+    E.borrador[id] = '';
+    if (j.aviso) avisar(j.aviso, true);
+  });
+});
+
+(async () => {
+  E.sec = location.hash.slice(1) || 'chats';
+  if (!['chats', 'pagos', 'pedidos'].includes(E.sec)) E.sec = 'chats';
+  pintarMenu(E.sec);
+  try {
+    const s = await abrirSesion(); if (!s) return;
+    E.agente = s.agente; await traer(); pintar();
+  } catch (e) { console.error(e); vista.innerHTML = `<p class="vacio"><b>No se pudo cargar tu panel</b>${escapar(cliente ? 'Revisa tu internet y recarga la página.' : e.message)}</p>`; return; }
+  setInterval(async () => { if (document.hidden || E.ocupado || ventana.open) return; try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); } }, 8000);
+})();

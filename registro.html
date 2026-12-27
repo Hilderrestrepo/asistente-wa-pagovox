@@ -5,28 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Asistente WA PagoVox - Registro</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1f7a4d">
+<meta name="theme-color" content="#121a3e">
 <link rel="icon" href="icono-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<style>
-  body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 24px; }
-  .caja { max-width: 420px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
-  h1 { font-size: 20px; margin: 0 0 16px; }
-  label { display: block; font-size: 14px; margin: 12px 0 4px; }
-  input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
-  button { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 8px; background: #1f7a4d; color: #fff; font-size: 16px; cursor: pointer; }
-  .alternar { background: none; color: #1f7a4d; margin-top: 8px; }
-  .mensaje { margin-top: 14px; font-size: 14px; }
-  .error { color: #b00020; }
-  .ok { color: #1f7a4d; }
-  .oculto { display: none; }
-  .campo-clave { position: relative; }
-  .campo-clave input { padding-right: 44px; }
-  .ojo { position: absolute; right: 4px; top: 4px; bottom: 4px; width: 40px; margin: 0; padding: 0; background: none; color: #555; font-size: 18px; }
-</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<div class="caja">
+<div class="entrada"><div class="tarjeta">
+  <div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div></div>
   <h1 id="titulo">Crear cuenta</h1>
 
   <form id="formRegistro" action="javascript:void(0)">
@@ -37,7 +24,7 @@
     <label for="correo">Correo</label>
     <input id="correo" type="email" required>
     <label for="clave">Contraseña (mínimo 8 caracteres)</label>
-    <div class="campo-clave"><input id="clave" type="password" minlength="8" required><button type="button" class="ojo" data-objetivo="clave" aria-label="Mostrar u ocultar contraseña">👁</button></div>
+    <div class="campo-clave"><input id="clave" type="password" minlength="8" required><button type="button" class="ojo" data-objetivo="clave" aria-label="Mostrar u ocultar contraseña">Mostrar</button></div>
     <button type="submit">Crear cuenta</button>
   </form>
 
@@ -45,26 +32,28 @@
     <label for="correoLogin">Correo</label>
     <input id="correoLogin" type="email" required>
     <label for="claveLogin">Contraseña</label>
-    <div class="campo-clave"><input id="claveLogin" type="password" required><button type="button" class="ojo" data-objetivo="claveLogin" aria-label="Mostrar u ocultar contraseña">👁</button></div>
+    <div class="campo-clave"><input id="claveLogin" type="password" required><button type="button" class="ojo" data-objetivo="claveLogin" aria-label="Mostrar u ocultar contraseña">Mostrar</button></div>
     <button type="submit">Entrar</button>
   </form>
 
-  <button class="alternar" id="alternar" type="button">Ya tengo cuenta, entrar</button>
-  <div id="mensaje" class="mensaje"></div>
-</div>
+  <button class="texto alternar" id="alternar" type="button">Ya tengo cuenta, entrar</button>
+  <div id="mensaje" class="mensaje" role="status"></div>
+</div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comun.js"></script>
 <script>
-  const SUPABASE_URL = 'https://loolmnaqyvyxkfjlvvja.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_UJkSzsk35-JqHWZgQzUaRQ_jXtI17lD';
-  if (!window.supabase) {
+  if (!cliente) {
     document.getElementById('mensaje').textContent = 'No se pudo cargar el sistema. Revisa tu conexión a internet y recarga la página.';
     document.getElementById('mensaje').className = 'mensaje error';
+  } else {
+    cliente.auth.getSession().then(({ data }) => { if (data.session) location.replace('panel.html'); });
   }
-  const cliente = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
   const mensaje = document.getElementById('mensaje');
   const mostrar = (texto, clase) => { mensaje.textContent = texto; mensaje.className = 'mensaje ' + clase; };
+
+  const enEspanol = (e) => ({ invalid_credentials: 'El correo o la contraseña no coinciden.', email_not_confirmed: 'Falta confirmar tu correo. Abre el mensaje que te enviamos.', user_already_exists: 'Ese correo ya tiene cuenta. Pulsa «Ya tengo cuenta, entrar».', weak_password: 'Esa contraseña es muy fácil. Prueba con una más larga.', over_email_send_rate_limit: 'Se enviaron muchos correos seguidos. Espera un rato e inténtalo otra vez.' }[e.code] || 'No se pudo completar. Revisa los datos e inténtalo otra vez.');
 
   document.getElementById('alternar').addEventListener('click', () => {
     const registro = document.getElementById('formRegistro');
@@ -91,7 +80,7 @@
         }
       }
     });
-    if (error) return mostrar(error.message, 'error');
+    if (error) return mostrar(enEspanol(error), 'error');
     mostrar('Revisa tu correo para confirmar la cuenta. Luego podrás entrar.', 'ok');
   });
 
@@ -102,14 +91,14 @@
       email: document.getElementById('correoLogin').value,
       password: document.getElementById('claveLogin').value
     });
-    if (error) return mostrar(error.message, 'error');
-    window.location.href = 'configuracion.html';
+    if (error) return mostrar(enEspanol(error), 'error');
+    window.location.href = 'panel.html';
   });
   document.querySelectorAll('.ojo').forEach(b => b.addEventListener('click', () => {
     const campo = document.getElementById(b.dataset.objetivo);
     campo.type = campo.type === 'password' ? 'text' : 'password';
+    b.textContent = campo.type === 'password' ? 'Mostrar' : 'Ocultar';
   }));
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
