@@ -129,7 +129,7 @@
     document.getElementById('tipoEjemplo').insertAdjacentHTML('beforeend', Object.entries(TIPOS_NEGOCIO).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join(''));
     try {
       const s = await abrirSesion(); if (!s) return;
-      usuario = s.usuario; agente = s.agente;
+      usuario = s.usuario; agente = s.agente; alCambiarBot = (a) => { agente = a; pintarConexion(true); };
     } catch (e) { console.error(e); document.getElementById('contenedorSesion').textContent = 'No se pudo cargar. Revisa tu internet y recarga la página.'; return; }
     document.getElementById('contenedorSesion').classList.add('oculto');
     document.getElementById('contenedorApp').classList.remove('oculto');

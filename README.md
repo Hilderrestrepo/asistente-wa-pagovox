@@ -27,6 +27,5 @@ Estado: borrador para revisión. No se ha creado ningún repositorio, base de da
 - Confirmación explícita de Johan para crear el repositorio y los servicios de base de datos y servidor, porque tienen costo.
 
 ## 5. Principios
-- Tbit sigue atendiendo a NOHAJ mientras la plataforma se prueba.
-- Ningún cambio en Meta, Tbit ni en los servicios se hace sin confirmación explícita.
+- Ningún cambio en Meta ni en los servicios se hace sin confirmación explícita.
 - La plataforma se mantiene separada de la página y los anuncios de PagoVox.

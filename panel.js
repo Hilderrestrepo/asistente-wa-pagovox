@@ -12,11 +12,13 @@ const etiqueta = (p) => 'Pedido ' + p.numero;
 const vencio = (c) => !c.ultimo_cliente || Date.now() - new Date(c.ultimo_cliente) > 864e5;
 
 async function traer() {
-  const [c, p, q] = await Promise.all([
+  const [c, p, q, a] = await Promise.all([
     cliente.rpc('panel_chats'),
     cliente.from('pagos').select('*, cotizaciones(numero,total), conversaciones(clientes(nombre,telefono))').order('creado_en', { ascending: false }).limit(TOPE),
     cliente.from('cotizaciones').select('*, pagos(*), conversaciones(clientes(nombre,telefono))').in('estado', ['abierta', 'confirmada', 'pagada']).order('creado_en', { ascending: false }).limit(TOPE),
+    cliente.from('agentes').select('modo_bot,modo_antes,apagado_hasta,phone_number_id').eq('id', E.agente.id).limit(1),
   ]);
+  if (fallo(a)[0]) { Object.assign(E.agente, a.data[0]); pintarBot(E.agente); }
   E.chats = fallo(c); E.pagos = fallo(p); E.pedidos = fallo(q);
   if (E.chat) await traerMensajes();
 }
@@ -237,7 +239,7 @@ document.addEventListener('submit', (ev) => {
   pintarMenu(E.sec);
   try {
     const s = await abrirSesion(); if (!s) return;
-    E.agente = s.agente; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar();
+    E.agente = s.agente; alCambiarBot = (a) => { E.agente = a; pintar(); }; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar();
   } catch (e) { console.error(e); vista.innerHTML = `<p class="vacio"><b>No se pudo cargar tu panel</b>${escapar(cliente ? 'Revisa tu internet y recarga la página.' : e.message)}</p>`; return; }
   setInterval(async () => { if (document.hidden || E.ocupado || ventana.open || ['probar', 'comenzar'].includes(E.sec)) return; try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); } }, 8000);
 })();

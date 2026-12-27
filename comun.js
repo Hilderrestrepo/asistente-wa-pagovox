@@ -39,6 +39,7 @@ const MENU = [
 function pintarMenu(actual) {
   $('#menu').className = 'nav';
   $('#menu').innerHTML = `<div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="abrir-menu" data-menu aria-expanded="false" aria-controls="secciones">Menú</button></div>
+    <div id="estadoBot" hidden></div>
     <div class="sec" id="secciones">${MENU.map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}">${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
     <div class="pie"><p id="negocio"></p><button type="button" data-salir>Cerrar sesión</button></div>`;
   marcarMenu(actual);
@@ -72,6 +73,57 @@ async function abrirSesion() {
     agente = n.data;
   }
   if ($('#negocio')) $('#negocio').textContent = agente.negocio;
+  pintarBot(agente);
   return { usuario, agente };
 }
+
+// Prender y apagar el bot. Se ve en el menú de todas las pantallas y en Inicio.
+let BOT = null, alCambiarBot = () => {};
+const botApagado = (a) => a?.modo_bot === 'apagado';
+const vuelveBot = (a) => !a.apagado_hasta ? 'Queda así hasta que tú lo prendas.' : new Date(a.apagado_hasta) <= new Date() ? 'Vuelve en un momento.' : `Vuelve solo ${dia(a.apagado_hasta) === dia(Date.now() + 864e5) ? 'mañana, ' + horaDe(a.apagado_hasta) : cuando(a.apagado_hasta)}`;
+const aQuien = (modo) => modo === 'prueba' ? 'solo a los números de prueba' : 'a todos los que te escriban';
+function pintarBot(a) {
+  BOT = a;
+  const z = $('#estadoBot'); if (!z) return;
+  const clave = [a.modo_bot, a.apagado_hasta, a.phone_number_id, botApagado(a) && vuelveBot(a)].join(); if (z.dataset.clave === clave) return; z.dataset.clave = clave;
+  z.hidden = !a.phone_number_id; // sin WhatsApp conectado no hay nada que apagar
+  z.className = botApagado(a) ? 'apagado' : '';
+  z.innerHTML = botApagado(a) ? `<b>El bot está apagado</b><small>${vuelveBot(a)}</small><button type="button" data-bot="prender">Prender bot</button>`
+    : '<b>Bot encendido</b><button type="button" data-bot="apagar">Apagar</button>';
+}
+const tarjetaBot = (a) => !a.phone_number_id ? '' : botApagado(a)
+  ? `<section class="tarjeta bot-inicio apagado"><div><h2>El bot está apagado</h2><p>No le contesta a nadie ni hace seguimiento. Los mensajes siguen llegando a Chats para que respondas tú. ${vuelveBot(a)}</p></div><button type="button" data-bot="prender">Prender bot</button></section>`
+  : `<section class="tarjeta bot-inicio"><div><h2>Bot encendido</h2><p class="sub">Le responde ${aQuien(a.modo_bot)}.</p></div><button type="button" class="no" data-bot="apagar">Apagar bot</button></section>`;
+function dialogoBot(html) {
+  let d = $('#dlgBot');
+  if (!d) { d = document.createElement('dialog'); d.id = 'dlgBot'; document.body.append(d); }
+  d.innerHTML = html; if (!d.open) d.showModal();
+}
+async function abrirApagar() {
+  // «Hasta mañana» usa la hora en que abre el negocio ese día.
+  const man = dia(Date.now() + 864e5); let abre = '07:00';
+  try { const { data } = await cliente.from('horarios').select('*').eq('agente_id', BOT.id).limit(1); abre = data?.[0]?.semana?.[new Date(man + 'T12:00:00Z').getUTCDay()]?.[0] || abre; } catch (e) { console.error(e); }
+  const una = new Date(Date.now() + 36e5).toISOString(), manana = new Date(`${man}T${abre}:00-05:00`).toISOString();
+  const op = (v, t, s, si) => `<label class="opcion"><input type="radio" name="rato" value="${v}"${si ? ' checked' : ''}><span><b>${t}</b><span class="sub">${s}</span></span></label>`;
+  dialogoBot(`<form id="formApagar"><h2>¿Apagar el bot?</h2><p style="margin:8px 0 12px">No le va a contestar a nadie. Los mensajes siguen llegando a Chats para que respondas tú.</p>
+    ${op('', 'Hasta que yo lo prenda', 'Queda apagado hasta que toques Prender.', true)}${op(una, 'Por 1 hora', `Vuelve a las ${horaDe(una)}`)}${op(manana, 'Hasta mañana', `Vuelve a las ${horaDe(manana)}`)}
+    <p class="mensaje error" role="alert"></p><div class="botones"><button type="submit" class="no">Sí, apagar</button><button type="button" class="claro" data-bot="cerrar">Cancelar</button></div></form>`);
+}
+function abrirPrender() {
+  dialogoBot(`<form id="formPrender"><h2>¿Prender el bot?</h2><p style="margin:8px 0 12px">Le va a responder ${aQuien(BOT.modo_antes)}. Contesta solo los mensajes nuevos; los que llegaron mientras estaba apagado los respondes tú.</p>
+    <p class="mensaje error" role="alert"></p><div class="botones"><button type="submit">Sí, prender</button><button type="button" class="claro" data-bot="cerrar">Cancelar</button></div></form>`);
+}
+document.addEventListener('click', (e) => {
+  const q = e.target.closest('[data-bot]')?.dataset.bot; if (!q) return;
+  if (q === 'apagar') abrirApagar(); else if (q === 'prender') abrirPrender(); else $('#dlgBot').close();
+});
+document.addEventListener('submit', async (e) => {
+  const f = e.target; if (!['formApagar', 'formPrender'].includes(f.id)) return;
+  e.preventDefault();
+  const apagar = f.id === 'formApagar', b = f.querySelector('[type=submit]'); b.disabled = true;
+  const { data, error } = await cliente.from('agentes').update(apagar ? { modo_bot: 'apagado', apagado_hasta: f.rato.value || null } : { modo_bot: BOT.modo_antes || 'prueba' }).eq('id', BOT.id).select('*');
+  if (error || !data?.length) { console.error(error); b.disabled = false; f.querySelector('.error').textContent = `No se pudo ${apagar ? 'apagar' : 'prender'}. Revisa tu internet e inténtalo otra vez.`; return; }
+  $('#dlgBot').close(); pintarBot(data[0]); alCambiarBot(data[0]);
+  avisar(apagar ? 'Bot apagado. No le contesta a nadie.' : 'Bot encendido.');
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

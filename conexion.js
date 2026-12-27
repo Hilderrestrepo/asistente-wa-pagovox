@@ -41,7 +41,7 @@ function pintarConexion(todo) {
   const caida = conexion?.estado === 'desconectada';
   c.innerHTML = `${caida ? `<p class="fuerte rojo">El ${escapar(telBonito(conexion.numero))} se desconectó ${cuando(conexion.desconectado_en)} y el bot no lo está atendiendo.</p>` : agente.phone_number_id ? '<p class="sub">Hoy usas el número de prueba de Meta. Al conectar el tuyo, el bot deja de responder en el de prueba.</p>' : ''}
     <p style="margin-top:10px"><b>Antes de empezar</b></p>
-    <ul><li>El número debe estar en la app <b>WhatsApp Business</b>, actualizada, y con el celular a la mano.</li><li>Si ese número ya está en otra plataforma, como Tbit, <b>allá deja de funcionar</b>. Primero desconéctalo en el celular: Ajustes, Cuenta, Plataforma de negocios.</li><li>WhatsApp Web se cierra y hay que volver a vincularlo. Las listas de difusión dejan de funcionar.</li></ul>
+    <ul><li>El número debe estar en la app <b>WhatsApp Business</b>, actualizada, y con el celular a la mano.</li><li>Si ese número ya está conectado a otro bot o programa de mensajes, <b>allá deja de funcionar</b>. Primero desconéctalo en el celular: Ajustes, Cuenta, Plataforma de negocios.</li><li>WhatsApp Web se cierra y hay que volver a vincularlo. Las listas de difusión dejan de funcionar.</li></ul>
     ${campoNumeros('numerosPrueba')}
     <button type="button" id="conectarWA"${sdkListo ? '' : ' disabled'}>${sdkListo ? 'Conectar mi WhatsApp' : 'Cargando…'}</button><div id="mensajeConexion" class="mensaje" role="status"></div>`;
   cargarSdk();
@@ -66,7 +66,7 @@ async function pedirServidor(cuerpo) {
 }
 async function refrescarAgente() {
   const { data } = await cliente.from('agentes').select('*').eq('id', agente.id).limit(1);
-  if (data?.[0]) agente = data[0];
+  if (data?.[0]) { agente = data[0]; pintarBot(agente); }
   await cargarConexion();
 }
 
@@ -112,7 +112,7 @@ document.addEventListener('change', (ev) => { if (ev.target.name === 'modo') doc
 document.addEventListener('submit', async (ev) => {
   if (ev.target.id !== 'formModo') return;
   ev.preventDefault();
-  const modo = ev.target.modo.value, d = { modo_bot: modo }, b = ev.target.querySelector('[type=submit]');
+  const modo = ev.target.modo.value, d = { modo_bot: modo, apagado_hasta: null }, b = ev.target.querySelector('[type=submit]');
   if (modo === 'prueba') {
     const n = leerNumeros(document.getElementById('numerosPrueba').value);
     if (n.malos.length) return mostrar('mensajeConexion', `Revisa este número: ${n.malos[0]}.`, 'error');
@@ -123,5 +123,5 @@ document.addEventListener('submit', async (ev) => {
   b.disabled = true;
   const { data, error } = await cliente.from('agentes').update(d).eq('id', agente.id).select('*');
   if (error || !data.length) { console.error(error); b.disabled = false; return mostrar('mensajeConexion', 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
-  agente = data[0]; pintarConexion(true); mostrar('mensajeConexion', 'Guardado.', 'ok');
+  agente = data[0]; pintarConexion(true); pintarBot(agente); mostrar('mensajeConexion', 'Guardado.', 'ok');
 });
