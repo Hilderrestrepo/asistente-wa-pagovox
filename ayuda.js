@@ -47,7 +47,7 @@ function pintarSeguimiento(h) {
       <div class="glo bot">¡Hola, Marta! 😊 Quedó pendiente tu cotización por <b>$45.000</b>:<br>• [2] ${escapar(ejemploProducto())}<br><br>¿La confirmamos o quieres cambiar algo?</div>
     </div>
     <button type="submit">Guardar seguimiento</button><div id="mensajeSeguimiento" class="mensaje" role="status"></div></form>
-    <details class="guia"><summary>¿Cuándo no le escribe?</summary><ul><li>Si está cerrado según tu horario. Espera a que abras.</li><li>Si ya envió un comprobante de pago o el pedido ya se cobró.</li><li>Si pidió un asesor o tú estás atendiendo ese chat.</li><li>Si dijo que no, o que avisa después.</li><li>Si pasaron casi 24 horas desde su último mensaje. Ahí WhatsApp ya no lo permite y toca enviar una <a href="panel.html#plantillas">plantilla</a>.</li></ul></details>`;
+    <details class="guia"><summary>¿Cuándo no le escribe?</summary><ul><li>Si está cerrado según tu horario. Espera a que abras.</li><li>Si ya envió un comprobante de pago o el pedido ya se cobró.</li><li>Si pidió hablar con una persona o tú estás atendiendo ese chat.</li><li>Si dijo que no, o que avisa después.</li><li>Si dijo que paga al recibir o en caja, o que pasa a recoger.</li><li>Si pasaron casi 24 horas desde su último mensaje. Ahí WhatsApp ya no lo permite y toca enviar una <a href="panel.html#plantillas">plantilla</a>.</li></ul></details>`;
   resumirSeguimiento();
 }
 const ejemploProducto = () => (typeof grupos !== 'undefined' && grupos[0]?.nombre) || 'Tu producto';

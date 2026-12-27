@@ -41,7 +41,7 @@ const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
   ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos']]],
   ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
-  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion']]],
+  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion']]],
 ];
 function pintarMenu(actual) {
   $('#menu').className = 'nav';
@@ -62,6 +62,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('click', async (e) => {
   if (!e.target.closest('[data-salir]')) return;
+  if (typeof apagarTimbre === 'function') await Promise.race([apagarTimbre(), new Promise((ok) => setTimeout(ok, 3000))]); // este aparato ya no debe recibir avisos de la cuenta
   await cliente.auth.signOut(); location.href = 'registro.html';
 });
 
@@ -81,6 +82,7 @@ async function abrirSesion() {
   }
   if ($('#negocio')) $('#negocio').textContent = agente.negocio;
   pintarBot(agente);
+  if (typeof empezarTimbre === 'function') empezarTimbre(agente);
   return { usuario, agente };
 }
 

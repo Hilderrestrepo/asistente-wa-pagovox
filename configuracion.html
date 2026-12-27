@@ -30,7 +30,7 @@
 
     <details class="guia"><summary>¿Cómo cambio la forma de responder?</summary>
       <p>Las <b>instrucciones</b> son como la charla que le das a un empleado nuevo. Escríbelas en frases sencillas, una regla por renglón.</p>
-      <ul><li>Para agregar algo: «Si preguntan por ventas al por mayor, pide que envíen 911».</li><li>Para prohibir algo: «Nunca ofrezcas descuentos».</li><li><b>{{NEGOCIO}}</b> y <b>{{ASISTENTE}}</b> se cambian solos por los nombres de abajo. Déjalos como están.</li><li>Precios van en Productos. Envíos, pagos y dirección van en Lo que sabe el bot.</li><li>Después de guardar, <a href="panel.html#probar">pruébalo aquí</a> antes de que lo vean tus clientes.</li></ul>
+      <ul><li>Para agregar algo: «Si preguntan por ventas al por mayor, avísale al equipo».</li><li>Para prohibir algo: «Nunca ofrezcas descuentos».</li><li><b>{{NEGOCIO}}</b> y <b>{{ASISTENTE}}</b> se cambian solos por los nombres de abajo. Déjalos como están.</li><li>Precios van en Productos. Envíos, pagos y dirección van en Lo que sabe el bot.</li><li>Después de guardar, <a href="panel.html#probar">pruébalo aquí</a> antes de que lo vean tus clientes.</li></ul>
       <label for="tipoEjemplo">Volver a un texto de ejemplo</label><div class="filtros"><div class="ancho"><select id="tipoEjemplo"><option value="">Escoge el tipo de negocio</option></select></div><div><button type="button" class="claro" id="usarEjemplo" style="margin:0">Usar este ejemplo</button></div></div>
     </details>
     <form id="formAgente">
@@ -76,6 +76,10 @@
     <div id="zonaSeguimiento"><p class="sub">Cargando…</p></div>
   </div>
 
+  <div class="tarjeta" data-seccion="timbre">
+    <div id="zonaTimbre"><p class="sub">Revisando…</p></div>
+  </div>
+
   <div class="tarjeta" data-seccion="memorias">
     <div id="guiaMemorias"></div>
     
@@ -97,6 +101,7 @@
 <script src="negocios.js"></script>
 <script src="edicion.js"></script>
 <script src="ayuda.js"></script>
+<script src="timbre.js"></script>
 <script src="conexion.js"></script>
 <script>
 
@@ -115,6 +120,7 @@
     instrucciones: ['Cómo responde', 'Los datos del negocio y la forma de hablar del bot.'],
     horario: ['Horario', 'Con esto el bot sabe si están abiertos y cuándo vuelven a atender.'],
     seguimiento: ['Seguimiento', 'Si un cliente pide una cotización y no contesta, el bot le vuelve a escribir.'],
+    timbre: ['Timbre', 'Te avisa cuando un cliente necesita que lo atienda una persona.'],
     conexion: ['Conexión de WhatsApp', 'El número donde atiende el bot y a quién le responde.'],
   };
   function verSeccion() {

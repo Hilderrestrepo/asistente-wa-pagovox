@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v15';
+const CACHE = 'asistente-wa-v16';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -14,6 +14,7 @@ const ARCHIVOS = [
   './negocios.js',
   './probar.js',
   './ayuda.js',
+  './timbre.js',
   './clave.html',
   './manifest.json',
   './logo-192.png',
@@ -48,4 +49,27 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => caches.match(event.request))
   );
+});
+
+// Timbre: llega aunque el panel esté cerrado.
+self.addEventListener('push', (event) => {
+  let d = {}; try { d = event.data.json(); } catch (_) { /* sin datos */ }
+  event.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    ventanas.forEach((v) => v.postMessage('timbre'));
+    const abierto = !d.prueba && ventanas.some((v) => v.visibilityState === 'visible'); // ya está sonando en pantalla
+    await self.registration.showNotification(d.titulo || 'Un cliente te necesita', {
+      body: d.texto || 'Abre el panel para atenderlo.', icon: 'logo-192.png', tag: d.prueba ? 'timbre-prueba' : 'timbre-' + (d.chat || ''), renotify: true, requireInteraction: !d.prueba,
+      data: { chat: d.chat || '' }, ...(abierto ? { silent: true } : { vibrate: [400, 150, 400, 150, 400] })
+    });
+  })());
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const chat = event.notification.data?.chat, url = new URL(chat ? 'panel.html#chat-' + chat : 'configuracion.html#timbre', self.registration.scope).href;
+  event.waitUntil((async () => {
+    const v = (await self.clients.matchAll({ type: 'window' }))[0];
+    if (v) { try { await v.focus(); if (await v.navigate(url)) return; } catch (_) { /* se abre otra */ } }
+    await self.clients.openWindow(url);
+  })());
 });

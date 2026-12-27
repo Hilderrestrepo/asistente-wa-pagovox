@@ -178,7 +178,7 @@ const atender = async (id) => fallo(await cliente.from('alertas').update({ atend
 
 async function abrirChat(id) { E.chat = id; E.msgs = []; pintar(); try { await traerMensajes(); pintar(true); } catch (e) { console.error(e); avisar('No se pudo abrir el chat.', true); } }
 const SECCIONES = ['inicio', 'chats', 'pagos', 'pedidos', 'clientes', 'plantillas', 'probar', 'comenzar'];
-function irA(sec) { E.sec = SECCIONES.includes(sec) ? sec : 'inicio'; entrar(); pintar(true); }
+function irA(sec) { if (sec.startsWith('chat-')) { E.sec = 'chats'; history.replaceState(null, '', '#chats'); return abrirChat(sec.slice(5)); } E.sec = SECCIONES.includes(sec) ? sec : 'inicio'; entrar(); pintar(true); }
 function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); if (E.sec === 'probar') cargarProbar(); }
 // Un negocio nuevo empieza por contarnos qué vende.
 const esNuevo = () => !E.agente.prompt?.trim();
@@ -240,12 +240,13 @@ document.addEventListener('submit', (ev) => {
 
 (async () => {
   if (document.readyState === 'loading') await new Promise((ok) => document.addEventListener('DOMContentLoaded', ok)); // espera a los demás archivos
+  const directo = /^#chat-(.+)/.exec(location.hash)?.[1]; if (directo) history.replaceState(null, '', '#chats');
   E.sec = location.hash.slice(1);
   if (!SECCIONES.includes(E.sec)) E.sec = 'inicio';
   pintarMenu(E.sec);
   try {
     const s = await abrirSesion(); if (!s) return;
-    E.agente = s.agente; alCambiarBot = (a) => { E.agente = a; pintar(); }; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar();
+    E.agente = s.agente; alCambiarBot = (a) => { E.agente = a; pintar(); }; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar(); if (directo && E.sec === 'chats') abrirChat(directo);
   } catch (e) { console.error(e); vista.innerHTML = `<p class="vacio"><b>No se pudo cargar tu panel</b>${escapar(cliente ? 'Revisa tu internet y recarga la página.' : e.message)}</p>`; return; }
   setInterval(async () => { if (document.hidden || E.ocupado || ventana.open || ['probar', 'comenzar'].includes(E.sec)) return; try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); } }, 8000);
 })();
