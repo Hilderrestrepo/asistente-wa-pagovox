@@ -41,8 +41,12 @@
     <input type="file" id="archivoCatalogo" accept=".csv">
     <button type="button" id="botonSubirCatalogo">Subir catálogo</button>
     <div id="mensajeCatalogo" class="mensaje"></div>
-    <h2 style="margin-top:18px">Productos cargados</h2>
-    <ul id="listaProductos"><li>Ninguno todavía.</li></ul>
+    <h2 style="margin-top:22px">Productos cargados</h2>
+    <p class="sub" id="cuentaProductos"></p>
+    <label for="buscaProducto">Buscar producto o sabor</label>
+    <input id="buscaProducto" type="search" placeholder="Ejemplo: capri vainilla">
+    <div id="listaProductos" class="catalogo"><p class="sub">Cargando…</p></div>
+    <button type="button" class="claro" id="masProductos" hidden>Mostrar más</button>
   </div>
 
   <div class="tarjeta">
@@ -137,13 +141,52 @@
     await cargarProductos();
   });
 
+  // Catálogo: un renglón por producto, con sus sabores debajo.
+  let grupos = [], totalProductos = 0, visibles = 100;
+  const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
   async function cargarProductos() {
-    const { data } = await cliente.from('productos').select('nombre,precio,disponible').eq('agente_id', agente.id).order('nombre').limit(200);
-    const ul = document.getElementById('listaProductos');
-    ul.innerHTML = (data && data.length)
-      ? data.map(p => `<li>${escapar(p.nombre)} — $${escapar(p.precio)}${p.disponible ? '' : ' (agotado)'}</li>`).join('')
-      : '<li>Ninguno todavía.</li>';
+    const filas = [];
+    // La base entrega máximo 1.000 por consulta.
+    for (;;) {
+      const { data, error } = await cliente.from('productos').select('id,nombre,presentacion,precio,disponible').eq('agente_id', agente.id).order('nombre').order('id').range(filas.length, filas.length + 999);
+      if (error) { console.error(error); document.getElementById('listaProductos').innerHTML = '<p class="error">No se pudo cargar el catálogo. Recarga la página.</p>'; return; }
+      filas.push(...data);
+      if (data.length < 1000) break;
+    }
+    const m = new Map();
+    for (const p of filas) {
+      if (!m.has(p.nombre)) m.set(p.nombre, []);
+      m.get(p.nombre).push(p);
+    }
+    totalProductos = filas.length;
+    grupos = [...m].map(([nombre, ps]) => ({
+      // Con sabores, el nombre ya no necesita la lista entre paréntesis.
+      nombre: ps.some((p) => p.presentacion) ? nombre.replace(/\s*\([^)]*\)/g, '') : nombre,
+      ps: ps.sort((a, b) => (a.presentacion || '').localeCompare(b.presentacion || '', 'es')),
+      texto: sinTildes(nombre + ' ' + ps.map((p) => p.presentacion || '').join(' ')),
+    })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+    pintarProductos();
   }
+
+  function pintarProductos() {
+    const palabras = sinTildes(document.getElementById('buscaProducto').value).split(/\s+/).filter(Boolean);
+    const hay = grupos.filter((g) => palabras.every((w) => g.texto.includes(w)));
+    document.getElementById('cuentaProductos').textContent = !grupos.length ? '' : palabras.length
+      ? `${hay.length.toLocaleString('es-CO')} de ${grupos.length.toLocaleString('es-CO')} productos`
+      : `${grupos.length.toLocaleString('es-CO')} productos. Contando cada sabor, son ${totalProductos.toLocaleString('es-CO')}.`;
+    document.getElementById('listaProductos').innerHTML = hay.slice(0, visibles).map((g) => {
+      const precios = [...new Set(g.ps.map((p) => Number(p.precio)))].sort((a, b) => a - b);
+      const conSabor = g.ps.some((p) => p.presentacion), varios = precios.length > 1;
+      const sabores = conSabor ? `<div class="sabores">${g.ps.map((p) => `<span${p.disponible ? '' : ' class="agotado"'}>${escapar(p.presentacion || 'Sin sabor')}${varios ? ' ' + pesos(p.precio) : ''}${p.disponible ? '' : ' (agotado)'}</span>`).join('')}</div>` : '';
+      const agotado = g.ps.every((p) => !p.disponible) ? '<span class="fuerte rojo">Agotado</span>' : '';
+      const repetido = !conSabor && g.ps.length > 1 ? `<span class="fuerte ocre">Está ${g.ps.length} veces</span>` : '';
+      return `<div class="prod"><div class="linea1"><span>${escapar(g.nombre)}</span><span class="precio">${varios ? 'Desde ' : ''}${pesos(precios[0])}</span></div>${sabores}${agotado}${repetido}</div>`;
+    }).join('') || `<p class="sub">${grupos.length ? 'Ningún producto coincide con esa búsqueda.' : 'Ninguno todavía.'}</p>`;
+    document.getElementById('masProductos').hidden = hay.length <= visibles;
+  }
+  document.getElementById('buscaProducto').addEventListener('input', () => { visibles = 100; pintarProductos(); });
+  document.getElementById('masProductos').addEventListener('click', () => { visibles += 200; pintarProductos(); });
 
   document.getElementById('botonGuardarMemoria').addEventListener('click', async () => {
     const titulo = document.getElementById('tituloMemoria').value.trim();
