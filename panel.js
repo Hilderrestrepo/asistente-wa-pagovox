@@ -122,6 +122,12 @@ function verPedido() {
     ${p.pagos.length ? `<p style="margin-top:12px;font-weight:700">${falta > 0 ? 'Faltan ' + pesos(falta) : falta < 0 ? 'Sobran ' + pesos(-falta) : 'Los comprobantes cubren el total'}</p>` : ''}</div></div></div></section>`;
 }
 
+// Al abrirse el teclado la pantalla se encoge: si estaba en el último mensaje, se queda ahí.
+let alFondoChat = true;
+document.addEventListener('scroll', (e) => { const m = e.target; if (m.id === 'msgs' && innerHeight === altoVisto) alFondoChat = m.scrollHeight - m.scrollTop - m.clientHeight < 60; }, true);
+let altoVisto = innerHeight;
+addEventListener('resize', () => { altoVisto = innerHeight; const m = $('#msgs'); if (m && alFondoChat) m.scrollTop = m.scrollHeight; });
+
 let ultimo = '';
 function pintar(alFinal) {
   numeros();
@@ -135,7 +141,7 @@ function pintar(alFinal) {
   const act = document.activeElement, foco = act?.id, sel = [act?.selectionStart, act?.selectionEnd];
   const m0 = $('#msgs'), abajo = !m0 || m0.scrollHeight - m0.scrollTop - m0.clientHeight < 60, y = m0?.scrollTop, yl = $('.lista')?.scrollTop, yd = $('.det')?.scrollTop;
   vista.innerHTML = html;
-  const m1 = $('#msgs'); if (m1) m1.scrollTop = alFinal || abajo ? m1.scrollHeight : y;
+  const m1 = $('#msgs'); if (m1) { m1.scrollTop = alFinal || abajo ? m1.scrollHeight : y; alFondoChat = !!(alFinal || abajo); }
   if (yl && $('.lista')) $('.lista').scrollTop = yl;
   if (yd && !alFinal && $('.det')) $('.det').scrollTop = yd;
   if (foco && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) { const n = $('#' + foco); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(...sel); } catch (_) { /* no aplica */ } } }
