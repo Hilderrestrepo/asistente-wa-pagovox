@@ -27,13 +27,18 @@
     <h2>Datos y forma de responder</h2>
     <div id="mensajeAgente" class="mensaje"></div>
 
+    <details class="guia"><summary>¿Cómo cambio la forma de responder?</summary>
+      <p>Las <b>instrucciones</b> son como la charla que le das a un empleado nuevo. Escríbelas en frases sencillas, una regla por renglón.</p>
+      <ul><li>Para agregar algo: «Si preguntan por ventas al por mayor, pide que envíen 911».</li><li>Para prohibir algo: «Nunca ofrezcas descuentos».</li><li><b>{{NEGOCIO}}</b> y <b>{{ASISTENTE}}</b> se cambian solos por los nombres de abajo. Déjalos como están.</li><li>Precios van en Productos. Envíos, pagos y dirección van en Lo que sabe el bot.</li><li>Después de guardar, <a href="panel.html#probar">pruébalo aquí</a> antes de que lo vean tus clientes.</li></ul>
+      <label for="tipoEjemplo">Volver a un texto de ejemplo</label><div class="filtros"><div class="ancho"><select id="tipoEjemplo"><option value="">Escoge el tipo de negocio</option></select></div><div><button type="button" class="claro" id="usarEjemplo" style="margin:0">Usar este ejemplo</button></div></div>
+    </details>
     <form id="formAgente">
       <label for="nombreNegocio">Nombre del negocio</label>
       <input id="nombreNegocio" required>
       <label for="nombreAgente">Nombre del agente</label>
       <input id="nombreAgente" required>
       <label for="prompt">Instrucciones del agente</label>
-      <textarea id="prompt"></textarea>
+      <textarea id="prompt" style="min-height:320px"></textarea>
       <label for="estilo">Estilo de respuesta</label>
       <textarea id="estilo"></textarea>
       <button type="submit">Guardar agente</button>
@@ -41,6 +46,7 @@
   </div>
 
   <div class="tarjeta" data-seccion="productos">
+    <div id="guiaProductos"></div>
     <h2>Catálogo</h2>
     <p style="font-size:14px">Sube un CSV con estas columnas en la primera fila: <b>nombre,precio,categoria,presentacion,disponible</b>. Disponible: <b>si</b> o <b>no</b>.</p>
     <input type="file" id="archivoCatalogo" accept=".csv">
@@ -61,7 +67,12 @@
     <button type="button" class="claro" id="masProductos" hidden>Mostrar más</button>
   </div>
 
+  <div class="tarjeta" data-seccion="horario">
+    <div id="zonaHorario"><p class="sub">Cargando…</p></div>
+  </div>
+
   <div class="tarjeta" data-seccion="memorias">
+    <div id="guiaMemorias"></div>
     
     <label for="tituloMemoria">Título</label>
     <input id="tituloMemoria">
@@ -78,7 +89,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="comun.js"></script>
+<script src="negocios.js"></script>
 <script src="edicion.js"></script>
+<script src="ayuda.js"></script>
 <script src="conexion.js"></script>
 <script>
 
@@ -95,6 +108,7 @@
     productos: ['Productos', 'Es la lista con la que el bot cotiza. Los cambios quedan de una vez.'],
     memorias: ['Lo que sabe el bot', 'Políticas, horarios, envíos o cualquier regla que debe conocer.'],
     instrucciones: ['Cómo responde', 'Los datos del negocio y la forma de hablar del bot.'],
+    horario: ['Horario', 'Con esto el bot sabe si están abiertos y cuándo vuelven a atender.'],
     conexion: ['Conexión de WhatsApp', 'El número donde atiende el bot y a quién le responde.'],
   };
   function verSeccion() {
@@ -107,6 +121,7 @@
 
   async function cargarSesion() {
     pintarMenu(''); verSeccion();
+    document.getElementById('tipoEjemplo').insertAdjacentHTML('beforeend', Object.entries(TIPOS_NEGOCIO).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join(''));
     try {
       const s = await abrirSesion(); if (!s) return;
       usuario = s.usuario; agente = s.agente;
@@ -122,7 +137,7 @@
     document.getElementById('nombreAgente').value = agente.nombre || '';
     document.getElementById('prompt').value = agente.prompt || '';
     document.getElementById('estilo').value = agente.reglas_estilo || '';
-    await Promise.all([cargarConexion(), cargarProductos(), cargarMemorias()]);
+    await Promise.all([cargarConexion(), cargarProductos(), cargarMemorias(), cargarHorario()]);
   }
 
   document.getElementById('formAgente').addEventListener('submit', async (e) => {
@@ -202,7 +217,7 @@
     grupos.forEach((g) => { g.cats = new Set(g.ps.map((p) => p.categoria_oficial || '-')); g.cats.forEach((c) => cats.set(c, (cats.get(c) || 0) + 1)); });
     sel.innerHTML = '<option value="">Todas</option>' + [...cats].sort((a, b) => (a[0] === '-') - (b[0] === '-') || a[0].localeCompare(b[0], 'es')).map(([c, n]) => `<option value="${escapar(c)}">${c === '-' ? 'Sin categoría' : escapar(c)} (${n})</option>`).join('');
     sel.value = cats.has(antes) ? antes : '';
-    pintarProductos();
+    pintarProductos(); pintarEjemplos();
   }
 
   function pintarProductos() {
@@ -252,8 +267,8 @@
   async function cargarMemorias() {
     const { data, error } = await cliente.from('memorias').select('id,titulo,contenido').eq('agente_id', agente.id).order('creado_en', { ascending: false }).limit(1000);
     if (error) { console.error(error); document.getElementById('listaMemorias').innerHTML = '<p class="error">No se pudieron cargar las memorias. Recarga la página.</p>'; return; }
-    memorias = data;
-    document.getElementById('listaMemorias').innerHTML = data.map((m) => `<div class="prod fila-memoria"><span><b>${escapar(m.titulo)}</b><span class="sub corta2">${escapar(m.contenido)}</span></span><button type="button" class="texto" data-memoria="${m.id}" aria-label="Editar ${escapar(m.titulo)}">Editar</button></div>`).join('') || '<p class="sub">Ninguna todavía.</p>';
+    memorias = data; pintarFaltantes();
+    document.getElementById('listaMemorias').innerHTML = data.map((m) => `<div class="prod fila-memoria"><span><b>${escapar(m.titulo)}</b>${faltantes(m.contenido) ? ' <span class="fuerte ocre">Falta completar</span>' : ''}<span class="sub corta2">${escapar(m.contenido)}</span></span><button type="button" class="texto" data-memoria="${m.id}" aria-label="Editar ${escapar(m.titulo)}">Editar</button></div>`).join('') || '<p class="sub">Ninguna todavía.</p>';
   }
 
   cargarSesion();

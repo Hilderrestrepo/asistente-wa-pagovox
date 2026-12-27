@@ -124,7 +124,7 @@ let ultimo = '';
 function pintar(alFinal) {
   numeros();
   const dentro = E.sec === 'chats' ? E.chat : E.sec === 'pedidos' ? E.pedido : null;
-  const html = E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : E.sec === 'inicio' ? verInicio() : E.sec === 'clientes' ? verClientes() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
+  const html = E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : E.sec === 'inicio' ? verInicio() : E.sec === 'clientes' ? verClientes() : E.sec === 'probar' ? verProbar() : E.sec === 'comenzar' ? verComenzar() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
   document.body.classList.toggle('chat-abierto', E.sec === 'chats' && !!dentro);
   marcarMenu(E.sec);
   if (html === ultimo) return;
@@ -169,9 +169,11 @@ const chatPoner = (id, d) => cliente.from('conversaciones').update(d).eq('id', i
 const atender = async (id) => fallo(await cliente.from('alertas').update({ atendida: true }).eq('conversacion_id', id).eq('atendida', false).select('id'));
 
 async function abrirChat(id) { E.chat = id; E.msgs = []; pintar(); try { await traerMensajes(); pintar(true); } catch (e) { console.error(e); avisar('No se pudo abrir el chat.', true); } }
-const SECCIONES = ['inicio', 'chats', 'pagos', 'pedidos', 'clientes', 'plantillas'];
+const SECCIONES = ['inicio', 'chats', 'pagos', 'pedidos', 'clientes', 'plantillas', 'probar', 'comenzar'];
 function irA(sec) { E.sec = SECCIONES.includes(sec) ? sec : 'inicio'; entrar(); pintar(true); }
-function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); }
+function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); if (E.sec === 'probar') cargarProbar(); }
+// Un negocio nuevo empieza por contarnos qué vende.
+const esNuevo = () => !E.agente.prompt?.trim();
 window.addEventListener('hashchange', () => irA(location.hash.slice(1)));
 
 document.addEventListener('click', async (ev) => {
@@ -235,7 +237,7 @@ document.addEventListener('submit', (ev) => {
   pintarMenu(E.sec);
   try {
     const s = await abrirSesion(); if (!s) return;
-    E.agente = s.agente; await traer(); entrar(); pintar();
+    E.agente = s.agente; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar();
   } catch (e) { console.error(e); vista.innerHTML = `<p class="vacio"><b>No se pudo cargar tu panel</b>${escapar(cliente ? 'Revisa tu internet y recarga la página.' : e.message)}</p>`; return; }
-  setInterval(async () => { if (document.hidden || E.ocupado || ventana.open) return; try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); } }, 8000);
+  setInterval(async () => { if (document.hidden || E.ocupado || ventana.open || ['probar', 'comenzar'].includes(E.sec)) return; try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); } }, 8000);
 })();

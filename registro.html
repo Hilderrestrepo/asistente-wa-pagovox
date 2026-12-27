@@ -17,7 +17,7 @@
   <h1 id="titulo">Crear cuenta</h1>
 
   <form id="formRegistro" action="javascript:void(0)">
-    <label for="nombre">Nombre</label>
+    <label for="nombre">Tu nombre</label>
     <input id="nombre" required>
     <label for="telefono">Teléfono de WhatsApp</label>
     <input id="telefono" required placeholder="573001234567">
@@ -45,6 +45,7 @@
     <button class="texto" id="volverEntrar" type="button">Volver a entrar</button>
   </form>
 
+  <div id="conGoogle" hidden><p class="sub o">o</p><button type="button" class="google" id="entrarGoogle">Continuar con Google</button></div>
   <button class="texto alternar" id="alternar" type="button">Ya tengo cuenta, entrar</button>
   <div id="mensaje" class="mensaje" role="status"></div>
 </div></div>
@@ -58,6 +59,13 @@
   } else {
     cliente.auth.getSession().then(({ data }) => { if (data.session) location.replace('panel.html'); });
   }
+
+  // El botón de Google aparece solo cuando está activado en Supabase.
+  fetch(SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: SUPABASE_KEY } }).then((r) => r.json()).then((j) => { document.getElementById('conGoogle').hidden = !j.external?.google; }).catch(() => {});
+  document.getElementById('entrarGoogle').addEventListener('click', async () => {
+    const { error } = await cliente.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL('panel.html', location.href).href } });
+    if (error) mostrar('No se pudo abrir Google. Inténtalo otra vez.', 'error');
+  });
 
   const mensaje = document.getElementById('mensaje');
   const mostrar = (texto, clase) => { mensaje.textContent = texto; mensaje.className = 'mensaje ' + clase; };
@@ -106,6 +114,7 @@
       email: document.getElementById('correo').value,
       password: document.getElementById('clave').value,
       options: {
+        emailRedirectTo: new URL('panel.html', location.href).href,
         data: {
           nombre: document.getElementById('nombre').value,
           telefono_whatsapp: document.getElementById('telefono').value
@@ -113,6 +122,7 @@
       }
     });
     if (error) return mostrar(enEspanol(error), 'error');
+    if (data.session) { location.href = 'panel.html'; return; }
     mostrar('Revisa tu correo para confirmar la cuenta. Luego podrás entrar.', 'ok');
   });
 

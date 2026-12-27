@@ -6,13 +6,16 @@ async function cargarPasos() {
   N.cargando = true;
   try {
     const una = (t) => cliente.from(t).select('id').eq('agente_id', E.agente.id).limit(1);
-    const [c, p, m, a] = await Promise.all([cliente.from('conexiones_whatsapp').select('estado').eq('agente_id', E.agente.id).limit(1), una('productos'), una('memorias'), cliente.from('agentes').select('*').eq('id', E.agente.id).limit(1)]);
+    const [c, p, m, a, ej] = await Promise.all([cliente.from('conexiones_whatsapp').select('estado').eq('agente_id', E.agente.id).limit(1), una('productos'), cliente.from('memorias').select('contenido').eq('agente_id', E.agente.id).limit(1000), cliente.from('agentes').select('*').eq('id', E.agente.id).limit(1), una('productos').eq('categoria_oficial', EJEMPLO)]);
     const ag = fallo(a)[0]; if (ag) E.agente = ag;
     const conectado = fallo(c)[0]?.estado === 'activa';
+    const temas = fallo(m), faltan = temas.filter((x) => faltantes(x.contenido)).length, ejemplos = fallo(ej).length > 0;
+    let probo = E.agente.phone_number_id; try { probo ||= localStorage['probo_' + E.agente.id]; } catch (_) { /* sin guardado local */ }
     N.pasos = [
-      ['Carga tus productos y precios', 'El bot cotiza con esta lista.', 'configuracion.html#productos', fallo(p).length > 0],
-      ['Dile cómo debe responder', 'Saludo, forma de hablar y reglas del negocio.', 'configuracion.html#instrucciones', !!E.agente.prompt?.trim()],
-      ['Guarda lo que debe saber', 'Envíos, horarios, formas de pago.', 'configuracion.html#memorias', fallo(m).length > 0],
+      ['Prepara tu asistente', 'Escoge tu tipo de negocio y queda casi listo.', '#comenzar', !esNuevo()],
+      ['Prueba el bot', 'Escríbele como si fueras un cliente.', '#probar', !!probo],
+      ['Completa los datos de tu negocio', faltan ? `Te ${faltan === 1 ? 'falta 1 tema' : `faltan ${faltan} temas`}: envíos, pagos, dirección.` : 'Envíos, pagos, dirección.', 'configuracion.html#memorias', temas.length > 0 && !faltan],
+      ['Pon tus productos y precios', ejemplos ? 'Hoy tienes productos de ejemplo. Cámbialos por los tuyos.' : 'El bot cotiza con esta lista.', 'configuracion.html#productos', fallo(p).length > 0 && !ejemplos],
       ['Conecta tu WhatsApp', E.agente.phone_number_id && !conectado ? 'Hoy usas el número de prueba de Meta.' : 'Sigues usándolo en tu celular como siempre.', 'configuracion.html#conexion', conectado],
       ['Ponlo a atender a todos', 'Primero lo pruebas con uno o dos celulares.', 'configuracion.html#conexion', conectado && E.agente.modo_bot === 'todos'],
     ];

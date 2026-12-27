@@ -34,7 +34,7 @@ const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
   ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos']]],
   ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
-  ['Mi agente', [['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion']]],
+  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion']]],
 ];
 function pintarMenu(actual) {
   $('#menu').className = 'nav';
@@ -67,7 +67,7 @@ async function abrirSesion() {
   if (r.error) throw r.error;
   let agente = r.data[0];
   if (!agente) {
-    const n = await cliente.from('agentes').insert({ nombre: 'Mi agente', negocio: usuario.user_metadata?.nombre || 'Mi negocio', dueno_id: usuario.id }).select().single();
+    const n = await cliente.from('agentes').insert({ nombre: 'Mi agente', negocio: 'Mi negocio', dueno_id: usuario.id }).select().single();
     if (n.error) throw n.error;
     agente = n.data;
   }

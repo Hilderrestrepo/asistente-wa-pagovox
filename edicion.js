@@ -110,7 +110,7 @@ async function conGuardado(tarea, recargar, bien) {
 
 function abrirMemoria(m) {
   ed = { m };
-  dlg().innerHTML = `<form method="dialog" id="formMemoria" novalidate><h2>Editar memoria</h2><label for="edTitulo">Título</label><input id="edTitulo" maxlength="200" value="${escapar(m.titulo)}"><label for="edContenido">Contenido</label><textarea id="edContenido">${escapar(m.contenido)}</textarea><div class="mensaje" role="alert"></div><div class="botones"><button type="submit">Guardar</button><button type="button" class="claro" data-cerrar>Cancelar</button><button type="button" class="texto rojo" data-borrarmemoria>Borrar memoria</button></div></form>`;
+  dlg().innerHTML = `<form method="dialog" id="formMemoria" novalidate><h2>Editar memoria</h2><label for="edTitulo">Título</label><input id="edTitulo" maxlength="200" value="${escapar(m.titulo)}"><label for="edContenido">Contenido</label>${faltantes(m.contenido) ? '<p class="nota" style="margin-bottom:8px">Cambia cada [texto entre corchetes] por tu dato. Si algo no aplica, borra esa línea.</p>' : ''}<textarea id="edContenido">${escapar(m.contenido)}</textarea><div class="mensaje" role="alert"></div><div class="botones"><button type="submit">Guardar</button><button type="button" class="claro" data-cerrar>Cancelar</button><button type="button" class="texto rojo" data-borrarmemoria>Borrar memoria</button></div></form>`;
   dlg().showModal();
 }
 
