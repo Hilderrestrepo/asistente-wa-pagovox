@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v12';
+const CACHE = 'asistente-wa-v13';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -16,8 +16,8 @@ const ARCHIVOS = [
   './ayuda.js',
   './clave.html',
   './manifest.json',
-  './icono-192.png',
-  './icono-512.png'
+  './logo-192.png',
+  './logo-512.png'
 ];
 
 self.addEventListener('install', (event) => {

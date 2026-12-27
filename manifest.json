@@ -10,9 +10,36 @@
   "theme_color": "#121a3e",
   "lang": "es",
   "id": "/registro.html",
-  "related_applications": [{ "platform": "webapp", "url": "https://asistente-wa-pagovox.onrender.com/manifest.json" }],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://asistente-wa-pagovox.onrender.com/manifest.json"
+    }
+  ],
   "icons": [
-    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logo-lleno-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "logo-lleno-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
