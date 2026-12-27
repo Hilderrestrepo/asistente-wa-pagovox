@@ -1,5 +1,7 @@
 // Chats, Pagos y Pedidos. Los permisos los pone la base: cada dueño solo recibe lo suyo.
-const E = { sec: 'chats', chats: [], pagos: [], pedidos: [], chat: null, msgs: [], pedido: null, busca: '', agente: null, borrador: {}, ocupado: false };
+const E = { sec: 'chats', chats: [], pagos: [], pedidos: [], chat: null, msgs: [], pedido: null, busca: '', agente: null, borrador: {}, ocupado: false,
+  f: { chats: '', pagos: '', pedidos: '' }, fecha: { pagos: '', pedidos: '' }, q: { pagos: '', pedidos: '' } };
+const TOPE = 500;
 const vista = $('#vista'), ventana = $('#ventana');
 const fallo = (r) => { if (r.error) throw r.error; return r.data; };
 const enHumano = (c) => c.estado === 'humano' && (!c.pausa_hasta || new Date(c.pausa_hasta) > new Date());
@@ -12,8 +14,8 @@ const vencio = (c) => !c.ultimo_cliente || Date.now() - new Date(c.ultimo_client
 async function traer() {
   const [c, p, q] = await Promise.all([
     cliente.rpc('panel_chats'),
-    cliente.from('pagos').select('*, cotizaciones(numero,total), conversaciones(clientes(nombre,telefono))').order('creado_en', { ascending: false }).limit(300),
-    cliente.from('cotizaciones').select('*, pagos(*), conversaciones(clientes(nombre,telefono))').in('estado', ['abierta', 'confirmada', 'pagada']).order('creado_en', { ascending: false }).limit(300),
+    cliente.from('pagos').select('*, cotizaciones(numero,total), conversaciones(clientes(nombre,telefono))').order('creado_en', { ascending: false }).limit(TOPE),
+    cliente.from('cotizaciones').select('*, pagos(*), conversaciones(clientes(nombre,telefono))').in('estado', ['abierta', 'confirmada', 'pagada']).order('creado_en', { ascending: false }).limit(TOPE),
   ]);
   E.chats = fallo(c); E.pagos = fallo(p); E.pedidos = fallo(q);
   if (E.chat) await traerMensajes();
@@ -27,6 +29,15 @@ async function traerMensajes() {
 const grupoDe = (p) => p.entregado_en ? 4 : p.enviado_en ? 2 : p.cobrado_en ? 0 : (p.estado !== 'abierta' || p.pagos.length) ? 1 : 3;
 const GRUPOS = [['Listos para enviar', 'verde'], ['Por cobrar', 'ocre'], ['En camino', ''], ['Cotizando', ''], ['Entregados', '']];
 
+// Filtros de fecha y texto que comparten Pagos y Pedidos.
+const enFecha = (f, v) => !v || (v === 'hoy' ? dia(f) === dia(Date.now()) : dia(f) >= dia(Date.now() - 6 * 864e5));
+const coincide = (q, datos, tel) => {
+  const x = plano(q).trim(), n = x.replace(/[$.\s]/g, '');
+  return !x || datos.some((d) => plano(d).includes(x)) || (/^\d+$/.test(n) && [...datos, tel].some((d) => String(d ?? '').replace(/\D/g, '').includes(n)));
+};
+const barra = (sec, texto) => `<div class="filtros"><div class="ancho"><label for="q-${sec}">Buscar</label><input id="q-${sec}" type="search" data-q="${sec}" placeholder="${texto}" value="${escapar(E.q[sec])}"></div><div><label for="fecha-${sec}">Fecha</label><select id="fecha-${sec}" data-fecha="${sec}">${[['', 'Todas'], ['hoy', 'Hoy'], ['semana', 'Últimos 7 días']].map(([v, t]) => `<option value="${v}"${v === E.fecha[sec] ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>`;
+const tope = (l) => l.length >= TOPE ? `<p class="sub">Se muestran los últimos ${TOPE}.</p>` : '';
+
 function numeros() {
   const n = { chats: E.chats.filter(urge).length, pagos: E.pagos.filter((p) => p.estado === 'por_revisar').length, pedidos: E.pedidos.filter((p) => grupoDe(p) === 0).length };
   for (const k in n) { const s = $(`[data-sec=${k}] span`); if (s) s.textContent = n[k] || ''; }
@@ -34,11 +45,13 @@ function numeros() {
 
 function verChats() {
   const q = E.busca.toLowerCase(), qn = q.replace(/\D/g, '');
-  const l = E.chats.filter((c) => !q || (c.nombre || '').toLowerCase().includes(q) || (qn && c.telefono.includes(qn)));
+  let l = E.chats.filter((c) => !q || (c.nombre || '').toLowerCase().includes(q) || (qn && c.telefono.includes(qn)));
+  const sin = (c) => c.autor === 'cliente', nSin = l.filter(sin).length;
+  if (E.f.chats) l = l.filter(sin);
   const g = [['Te necesitan a ti', l.filter(urge), 'rojo', 'urge'], ['Los atiendes tú', l.filter((c) => !urge(c) && enHumano(c)), '', ''], ['Los atiende el bot', l.filter((c) => !urge(c) && !enHumano(c)), '', '']];
   const filas = g.filter((x) => x[1].length).map(([t, cs, col, cl]) => `<h2 class="g ${col}">${t}</h2>` + cs.map((c) => `<button type="button" class="fila ${cl}" data-chat="${c.id}" aria-pressed="${c.id === E.chat}"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(c))}</span><time>${cuando(c.enviado_en || c.ultima_actividad, true)}</time></span><span class="sub corta">${c.autor === 'bot' ? 'Bot: ' : c.autor === 'persona' ? 'Tú: ' : ''}${escapar(c.texto)}</span>${c.alerta ? `<span class="fuerte rojo">${escapar(c.alerta)}</span>` : ''}</span></button>`).join('')).join('');
-  const vacio = E.chats.length ? '<p class="vacio">Nadie coincide con esa búsqueda.</p>' : `<p class="vacio"><b>Todavía no hay chats</b>${E.agente.phone_number_id ? 'Cuando un cliente escriba, aparece aquí.' : 'Tu WhatsApp aún no está conectado. Mientras tanto, prepara tu catálogo en Mi agente.'}</p>`;
-  return `<section class="lista" aria-label="Lista de chats"><h1>Chats</h1><div class="busca"><label for="busca">Buscar</label><input id="busca" type="search" placeholder="Nombre o celular" value="${escapar(E.busca)}"></div><div id="filas">${filas || vacio}</div></section>${verChat()}`;
+  const vacio = E.chats.length ? `<p class="vacio">${E.f.chats && !E.busca ? 'No hay chats sin responder.' : 'Nadie coincide con esos filtros.'}</p>` : `<p class="vacio"><b>Todavía no hay chats</b>${E.agente.phone_number_id ? 'Cuando un cliente escriba, aparece aquí.' : 'Tu WhatsApp aún no está conectado. Mientras tanto, prepara tu catálogo en Mi agente.'}</p>`;
+  return `<section class="lista" aria-label="Lista de chats"><h1>Chats</h1><div class="busca"><label for="busca">Buscar</label><input id="busca" type="search" placeholder="Nombre o celular" value="${escapar(E.busca)}">${E.chats.length ? fichas('chats', E.f.chats, [['', 'Todos'], ['sin', 'Sin responder', nSin]], 'Filtro de chats') : ''}</div><div id="filas">${filas || vacio}</div></section>${verChat()}`;
 }
 function verChat() {
   const c = E.chats.find((x) => x.id === E.chat);
@@ -67,19 +80,29 @@ function avisoPago(p) {
 }
 function verPagos() {
   const quien = (p) => escapar(nombreDe(p.conversaciones?.clientes)) + (p.cotizaciones ? ', pedido ' + p.cotizaciones.numero : '');
-  const pend = E.pagos.filter((p) => p.estado === 'por_revisar'), rev = E.pagos.filter((p) => p.estado !== 'por_revisar').slice(0, 50);
+  const cl = (p) => p.conversaciones?.clientes || {};
+  const base = E.pagos.filter((p) => enFecha(p.creado_en, E.fecha.pagos) && coincide(E.q.pagos, [cl(p).nombre, p.referencia, p.banco, Math.round(p.monto), p.cotizaciones?.numero], cl(p).telefono));
+  const de = (e) => base.filter((p) => p.estado === e), suma = (l) => pesos(l.reduce((s, p) => s + Number(p.monto), 0));
+  const f = E.f.pagos, filtrado = f || E.fecha.pagos || E.q.pagos.trim();
+  const pend = !f || f === 'por_revisar' ? de('por_revisar') : [], rev = f === 'por_revisar' ? [] : f ? de(f) : base.filter((p) => p.estado !== 'por_revisar');
   const datos = (p) => [p.banco, p.fecha_comprobante, p.referencia ? 'Ref. ' + p.referencia : ''].filter(Boolean).map(escapar).join(', ');
   const lista = pend.map((p) => { const [t, col] = avisoPago(p); return `<article class="pago">${fotoDe(p)}<div class="datos"><div class="valor">${pesos(p.monto)}</div><div style="font-weight:600">${quien(p)}</div><div class="sub">${datos(p) || 'Sin datos del banco'}</div><div class="sub">Llegó al chat ${cuando(p.creado_en)}</div><div class="fuerte ${col}">${t}</div></div>
     <div class="acc"><button type="button" class="si" data-pago="${p.id}" data-a="confirmado">Sí llegó</button><button type="button" class="no" data-pago="${p.id}" data-a="rechazado">No llegó</button><button type="button" class="texto" data-mover="${p.id}">Es de otro pedido</button></div></article>`; }).join('');
   const hechos = rev.map((p) => `<article class="pago">${fotoDe(p, true)}<div class="datos"><div style="font-size:18px;font-weight:800">${pesos(p.monto)}</div><div>${quien(p)}</div><div class="fuerte ${p.estado === 'confirmado' ? 'verde' : 'rojo'}">${p.estado === 'confirmado' ? 'Sí llegó' : 'No llegó'}${p.revisado_en ? ', ' + cuando(p.revisado_en) : ''}</div></div><button type="button" class="texto" data-pago="${p.id}" data-a="por_revisar">Deshacer</button></article>`).join('');
   return `<div class="hoja pila"><header><h1>¿Llegó la plata?</h1><p class="sub" style="margin-top:6px">Revisa tu banco y marca cada comprobante. El cliente no recibe ningún mensaje al marcarlo.</p></header>
-    <section class="tarjeta" aria-label="Por revisar">${lista || '<p class="vacio"><b>No hay pagos por revisar</b>Cuando un cliente mande un comprobante, aparece aquí.</p>'}</section>
+    ${E.pagos.length ? `<section class="pila" style="gap:12px" aria-label="Filtros">${barra('pagos', 'Cliente, valor o referencia')}${fichas('pagos', f, [['', 'Todos', base.length], ['por_revisar', 'Por revisar', de('por_revisar').length], ['confirmado', 'Sí llegó', de('confirmado').length], ['rechazado', 'No llegó', de('rechazado').length]], 'Estado del pago')}<p class="sumas"><span>Sí llegó <b class="verde">${suma(de('confirmado'))}</b></span><span>Por revisar <b class="ocre">${suma(de('por_revisar'))}</b></span></p>${tope(E.pagos)}</section>` : ''}
+    ${f && f !== 'por_revisar' ? '' : `<section class="tarjeta" aria-label="Por revisar">${lista || (filtrado ? '<p class="vacio">No hay pagos por revisar con esos filtros.</p>' : '<p class="vacio"><b>No hay pagos por revisar</b>Cuando un cliente mande un comprobante, aparece aquí.</p>')}</section>`}
+    ${f && f !== 'por_revisar' && !rev.length ? '<section class="tarjeta"><p class="vacio">No hay pagos con esos filtros.</p></section>' : ''}
     ${rev.length ? `<section class="pila" style="gap:12px"><h2>Ya revisados</h2><div class="tarjeta">${hechos}</div></section>` : ''}</div>`;
 }
 
 function verPedidos() {
-  const filas = GRUPOS.map(([t, col], i) => { const ps = E.pedidos.filter((p) => grupoDe(p) === i).slice(0, i === 4 ? 30 : 300); return ps.length ? `<h2 class="g ${col}">${t}</h2>` + ps.map((p) => `<button type="button" class="fila" data-pedido="${p.id}" aria-pressed="${p.id === E.pedido}"><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(p.conversaciones?.clientes))}</span><span>${pesos(p.total)}</span></span><span class="sub">${etiqueta(p)}, ${cuando(p.creado_en)}</span></span></button>`).join('') : ''; }).join('');
-  return `<section class="lista" aria-label="Lista de pedidos"><h1>Pedidos</h1>${filas || '<p class="vacio"><b>Todavía no hay pedidos</b>Cuando el bot haga una cotización, aparece aquí.</p>'}</section>${verPedido()}`;
+  const cl = (p) => p.conversaciones?.clientes || {};
+  const base = E.pedidos.filter((p) => enFecha(p.creado_en, E.fecha.pedidos) && coincide(E.q.pedidos, [cl(p).nombre, p.numero, Math.round(p.total), ...(p.items || []).map((x) => x.nombre)], cl(p).telefono));
+  const f = E.f.pedidos, filtrado = f || E.fecha.pedidos || E.q.pedidos.trim();
+  const cuantos = GRUPOS.map((_, i) => base.filter((p) => grupoDe(p) === i).length);
+  const filas = GRUPOS.map(([t, col], i) => { const ps = f && f !== String(i) ? [] : base.filter((p) => grupoDe(p) === i).slice(0, i === 4 && !filtrado ? 30 : TOPE); return ps.length ? `<h2 class="g ${col}">${t}</h2>` + ps.map((p) => `<button type="button" class="fila" data-pedido="${p.id}" aria-pressed="${p.id === E.pedido}"><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(p.conversaciones?.clientes))}</span><span>${pesos(p.total)}</span></span><span class="sub">${etiqueta(p)}, ${cuando(p.creado_en)}</span></span></button>`).join('') : ''; }).join('');
+  return `<section class="lista" aria-label="Lista de pedidos"><h1>Pedidos</h1>${E.pedidos.length ? `<div class="busca">${barra('pedidos', 'Cliente, número o producto')}${fichas('pedidos', f, [['', 'Todos', base.length], ...GRUPOS.map(([t], i) => [String(i), t, cuantos[i]])], 'Estado del pedido')}${tope(E.pedidos)}</div>` : ''}${filas || (filtrado ? '<p class="vacio">Ningún pedido coincide con esos filtros.</p>' : '<p class="vacio"><b>Todavía no hay pedidos</b>Cuando el bot haga una cotización, aparece aquí.</p>')}</section>${verPedido()}`;
 }
 function verPedido() {
   const p = E.pedidos.find((x) => x.id === E.pedido);
@@ -113,7 +136,7 @@ function pintar(alFinal) {
   const m1 = $('#msgs'); if (m1) m1.scrollTop = alFinal || abajo ? m1.scrollHeight : y;
   if (yl && $('.lista')) $('.lista').scrollTop = yl;
   if (yd && !alFinal && $('.det')) $('.det').scrollTop = yd;
-  if (foco === 'texto' || foco === 'busca') { const n = $('#' + foco); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(...sel); } catch (_) { /* no aplica */ } } }
+  if (foco && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) { const n = $('#' + foco); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(...sel); } catch (_) { /* no aplica */ } } }
   miniaturas();
 }
 const enlaces = {};
@@ -153,6 +176,7 @@ document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('button,a'); if (!b) return;
   const d = b.dataset;
   if (d.sec && d.sec === E.sec) { E.chat = E.pedido = null; pintar(); }
+  else if (d.filtro) { E.f[d.filtro] = d.valor; pintar(); document.querySelector(`[data-filtro=${d.filtro}][data-valor="${d.valor}"]`)?.focus({ preventScroll: true }); }
   else if (d.chat) abrirChat(d.chat);
   else if (d.irchat) abrirChat(d.irchat);
   else if (d.pedido || d.irpedido) { E.pedido = d.pedido || d.irpedido; if (d.pedido) pintar(true); }
@@ -183,6 +207,8 @@ function elegirPedido(id) {
 }
 document.addEventListener('input', (ev) => {
   if (ev.target.id === 'busca') { E.busca = ev.target.value; pintar(); }
+  if (ev.target.dataset.q) { E.q[ev.target.dataset.q] = ev.target.value; pintar(); }
+  if (ev.target.dataset.fecha) { E.fecha[ev.target.dataset.fecha] = ev.target.value; pintar(); }
   if (ev.target.id === 'texto') E.borrador[E.chat] = ev.target.value;
 });
 document.addEventListener('submit', (ev) => {

@@ -65,3 +65,8 @@ button.rojo{color:var(--rojo)}.fila-memoria{display:flex;gap:12px;justify-conten
 .marca-disp{display:flex;align-items:center;gap:7px;min-height:44px;margin:0;color:var(--tinta)}.marca-disp input{width:20px;height:20px;min-height:0;accent-color:var(--azul)}
 .botones{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.botones .rojo{margin-left:auto}.pregunta{display:flex;flex-direction:column;gap:12px;align-items:stretch}
 @media(max-width:560px){.renglon{grid-template-columns:minmax(0,1fr) minmax(0,.8fr)}}
+.filtros{display:flex;flex-wrap:wrap;gap:0 12px}.filtros>div{flex:1 1 140px;min-width:0}.filtros .ancho{flex:2 1 200px}.filtros select{padding-right:6px}
+.fichas{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.fichas button,.conf .tarjeta .fichas button{margin:0;min-height:38px;padding:0 13px;border:1px solid #b9bfd3;background:#fff;color:var(--tinta);font-size:14px;font-weight:600}.fichas button span{color:var(--gris);font-weight:500}
+.fichas button[aria-pressed=true],.conf .tarjeta .fichas button[aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}.fichas button[aria-pressed=true] span{color:var(--amarillo)}
+.sumas{display:flex;flex-wrap:wrap;gap:4px 22px}.sumas b{font-size:18px;font-variant-numeric:tabular-nums}
+@media(max-width:800px){.fichas button,.conf .tarjeta .fichas button{padding:0 10px}}

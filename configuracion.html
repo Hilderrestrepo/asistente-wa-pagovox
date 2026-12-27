@@ -47,6 +47,11 @@
     <input id="buscaProducto" type="search" placeholder="Ejemplo: capri vainilla">
     <button type="button" id="nuevoProducto" style="margin-top:12px">Agregar producto</button>
     <p class="sub" style="margin-top:12px">Toca un sabor para marcarlo agotado o disponible. Los cambios quedan solo en este asistente.</p>
+    <div id="estadoProductos"></div>
+    <div class="filtros">
+      <div><label for="catProductos">Categoría</label><select id="catProductos"><option value="">Todas</option></select></div>
+      <div><label for="ordenProductos">Orden</label><select id="ordenProductos"><option value="nombre">Por nombre</option><option value="menor">Precio más bajo</option><option value="mayor">Precio más alto</option></select></div>
+    </div>
     <div id="listaProductos" class="catalogo"><p class="sub">Cargando…</p></div>
     <button type="button" class="claro" id="masProductos" hidden>Mostrar más</button>
   </div>
@@ -151,7 +156,7 @@
   });
 
   // Catálogo: un renglón por producto, con sus sabores debajo.
-  let grupos = [], totalProductos = 0, visibles = 100;
+  let grupos = [], totalProductos = 0, visibles = 100, estadoProd = '';
   const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   async function cargarProductos() {
@@ -176,13 +181,25 @@
       ps: ps.sort((a, b) => (a.presentacion || '').localeCompare(b.presentacion || '', 'es')),
       texto: sinTildes(nombre + ' ' + ps.map((p) => p.presentacion || '').join(' ')),
     })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+    // Categorías para el filtro; se conserva la que estaba elegida.
+    const sel = document.getElementById('catProductos'), antes = sel.value;
+    const cats = new Map();
+    grupos.forEach((g) => { g.cats = new Set(g.ps.map((p) => p.categoria_oficial || '-')); g.cats.forEach((c) => cats.set(c, (cats.get(c) || 0) + 1)); });
+    sel.innerHTML = '<option value="">Todas</option>' + [...cats].sort((a, b) => (a[0] === '-') - (b[0] === '-') || a[0].localeCompare(b[0], 'es')).map(([c, n]) => `<option value="${escapar(c)}">${c === '-' ? 'Sin categoría' : escapar(c)} (${n})</option>`).join('');
+    sel.value = cats.has(antes) ? antes : '';
     pintarProductos();
   }
 
   function pintarProductos() {
     const palabras = sinTildes(document.getElementById('buscaProducto').value).split(/\s+/).filter(Boolean);
-    const hay = grupos.filter((g) => palabras.every((w) => g.texto.includes(w)));
-    document.getElementById('cuentaProductos').textContent = !grupos.length ? '' : palabras.length
+    const cat = document.getElementById('catProductos').value, orden = document.getElementById('ordenProductos').value;
+    const base = grupos.filter((g) => palabras.every((w) => g.texto.includes(w)) && (!cat || g.cats.has(cat)));
+    const cumple = { '': () => true, si: (g) => g.ps.some((p) => p.disponible), no: (g) => g.ps.some((p) => !p.disponible) };
+    const hay = base.filter(cumple[estadoProd]);
+    const precio = (g) => Math.min(...g.ps.map((p) => Number(p.precio)));
+    if (orden !== 'nombre') hay.sort((a, b) => (precio(a) - precio(b)) * (orden === 'menor' ? 1 : -1));
+    document.getElementById('estadoProductos').innerHTML = grupos.length ? fichas('prod', estadoProd, [['', 'Todos', base.length], ['si', 'Disponibles', base.filter(cumple.si).length], ['no', 'Agotados', base.filter(cumple.no).length]], 'Estado del producto') : '';
+    document.getElementById('cuentaProductos').textContent = !grupos.length ? '' : palabras.length || cat || estadoProd
       ? `${hay.length.toLocaleString('es-CO')} de ${grupos.length.toLocaleString('es-CO')} productos`
       : `${grupos.length.toLocaleString('es-CO')} productos. Contando cada sabor, son ${totalProductos.toLocaleString('es-CO')}.`;
     document.getElementById('listaProductos').innerHTML = hay.slice(0, visibles).map((g) => {
@@ -192,10 +209,16 @@
       const sabores = conSabor ? g.ps.map((p) => boton(p, p.presentacion || 'Sin sabor')).join('') : g.ps.map((p) => `<button type="button" class="sabor${p.disponible ? '' : ' agotado'}" data-cambiar="${p.id}">${p.disponible ? 'Disponible' : 'Agotado'}</button>`).join('');
       const repetido = !conSabor && g.ps.length > 1 ? `<span class="fuerte ocre">Está ${g.ps.length} veces</span>` : '';
       return `<div class="prod"><div class="linea1"><span>${escapar(g.nombre)}</span><span class="precio">${varios ? 'Desde ' : ''}${pesos(precios[0])}</span></div><div class="sabores">${sabores}<button type="button" class="texto lapiz" data-editar="${g.ps[0].id}" aria-label="Editar ${escapar(g.nombre)}">Editar</button></div>${repetido}</div>`;
-    }).join('') || `<p class="sub">${grupos.length ? 'Ningún producto coincide con esa búsqueda.' : 'Ninguno todavía.'}</p>`;
+    }).join('') || `<p class="sub">${grupos.length ? 'Ningún producto coincide con esos filtros.' : 'Ninguno todavía.'}</p>`;
     document.getElementById('masProductos').hidden = hay.length <= visibles;
   }
   document.getElementById('buscaProducto').addEventListener('input', () => { visibles = 100; pintarProductos(); });
+  for (const id of ['catProductos', 'ordenProductos']) document.getElementById(id).addEventListener('change', () => { visibles = 100; pintarProductos(); });
+  document.getElementById('estadoProductos').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-filtro]'); if (!b) return;
+    estadoProd = b.dataset.valor; visibles = 100; pintarProductos();
+    document.querySelector(`#estadoProductos [data-valor="${estadoProd}"]`).focus({ preventScroll: true });
+  });
   document.getElementById('masProductos').addEventListener('click', () => { visibles += 200; pintarProductos(); });
 
   document.getElementById('botonGuardarMemoria').addEventListener('click', async () => {

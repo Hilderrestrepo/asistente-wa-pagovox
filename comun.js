@@ -18,6 +18,10 @@ function cuando(f, corto) {
 }
 const telBonito = (t) => { const m = /^57(3\d\d)(\d{3})(\d{4})$/.exec(t || ''); return m ? `${m[1]} ${m[2]} ${m[3]}` : (t || ''); };
 
+const plano = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Botones de filtro con su cantidad. opciones: [valor, texto, cantidad]
+const fichas = (nombre, actual, opciones, titulo) => `<div class="fichas" role="group" aria-label="${titulo}">${opciones.map(([v, t, n]) => `<button type="button" data-filtro="${nombre}" data-valor="${v}" aria-pressed="${v === actual}">${t}${n == null ? '' : ` <span>${n.toLocaleString('es-CO')}</span>`}</button>`).join('')}</div>`;
+
 let relojAviso;
 function avisar(texto, mal) {
   let a = $('.aviso');
