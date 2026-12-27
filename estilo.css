@@ -70,3 +70,4 @@ button.rojo{color:var(--rojo)}.fila-memoria{display:flex;gap:12px;justify-conten
 .fichas button[aria-pressed=true],.conf .tarjeta .fichas button[aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}.fichas button[aria-pressed=true] span{color:var(--amarillo)}
 .sumas{display:flex;flex-wrap:wrap;gap:4px 22px}.sumas b{font-size:18px;font-variant-numeric:tabular-nums}
 @media(max-width:800px){.fichas button,.conf .tarjeta .fichas button{padding:0 10px}}
+fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;margin-bottom:6px}.opcion{display:flex;gap:11px;align-items:flex-start;margin:0;padding:10px 0;color:var(--tinta);font-size:15px}.opcion input{width:20px;height:20px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--azul)}.opcion .sub{display:block;font-weight:400}.estado-wa{margin-top:10px;font-size:17px}

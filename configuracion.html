@@ -18,6 +18,10 @@
 <div id="contenedorApp" class="oculto">
   <h1>Mi agente</h1>
   <div class="tarjeta">
+    <h2>Conexión de WhatsApp</h2>
+    <div id="conexion"><p class="sub">Revisando…</p></div>
+  </div>
+  <div class="tarjeta">
     <div class="sesion" id="infoSesion"></div>
     <h2>Datos y forma de responder</h2>
     <div id="mensajeAgente" class="mensaje"></div>
@@ -78,6 +82,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="comun.js"></script>
 <script src="edicion.js"></script>
+<script src="conexion.js"></script>
 <script>
 
   let usuario = null;
@@ -106,8 +111,7 @@
     document.getElementById('nombreAgente').value = agente.nombre || '';
     document.getElementById('prompt').value = agente.prompt || '';
     document.getElementById('estilo').value = agente.reglas_estilo || '';
-    await cargarProductos();
-    await cargarMemorias();
+    await Promise.all([cargarConexion(), cargarProductos(), cargarMemorias()]);
   }
 
   document.getElementById('formAgente').addEventListener('submit', async (e) => {
