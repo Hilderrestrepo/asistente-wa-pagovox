@@ -30,13 +30,28 @@ function avisar(texto, mal) {
   clearTimeout(relojAviso); relojAviso = setTimeout(() => { a.hidden = true; }, mal ? 7000 : 3500);
 }
 
+const MENU = [
+  ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
+  ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos']]],
+  ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
+  ['Mi agente', [['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion']]],
+];
 function pintarMenu(actual) {
-  const s = [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos'], ['plantillas', 'Plantillas', 'panel.html#plantillas'], ['agente', 'Mi agente', 'configuracion.html']];
   $('#menu').className = 'nav';
-  $('#menu').innerHTML = `<div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div></div>
-    <div class="sec">${s.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === actual ? ' aria-current="page"' : ''}>${t}<span></span></a>`).join('')}</div>
+  $('#menu').innerHTML = `<div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="abrir-menu" data-menu aria-expanded="false" aria-controls="secciones">Menú</button></div>
+    <div class="sec" id="secciones">${MENU.map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}">${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
     <div class="pie"><p id="negocio"></p><button type="button" data-salir>Cerrar sesión</button></div>`;
+  marcarMenu(actual);
 }
+function marcarMenu(actual) {
+  document.querySelectorAll('[data-sec]').forEach((a) => a.dataset.sec === actual ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+}
+// En el celular el menú se abre y se cierra con un botón.
+function abrirMenu(si) { $('#menu').classList.toggle('abierto', si); $('[data-menu]')?.setAttribute('aria-expanded', si); }
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-menu]')) abrirMenu(!$('#menu').classList.contains('abierto'));
+  else if ($('#menu.abierto') && (e.target.closest('[data-sec]') || !e.target.closest('#menu'))) abrirMenu(false);
+});
 document.addEventListener('click', async (e) => {
   if (!e.target.closest('[data-salir]')) return;
   await cliente.auth.signOut(); location.href = 'registro.html';

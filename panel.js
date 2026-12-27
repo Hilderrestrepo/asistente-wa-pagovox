@@ -1,5 +1,5 @@
 // Chats, Pagos y Pedidos. Los permisos los pone la base: cada dueño solo recibe lo suyo.
-const E = { sec: 'chats', chats: [], pagos: [], pedidos: [], chat: null, msgs: [], pedido: null, busca: '', agente: null, borrador: {}, ocupado: false,
+const E = { sec: 'inicio', chats: [], pagos: [], pedidos: [], chat: null, msgs: [], pedido: null, busca: '', agente: null, borrador: {}, ocupado: false,
   f: { chats: '', pagos: '', pedidos: '', plantillas: '' }, fecha: { pagos: '', pedidos: '' }, q: { pagos: '', pedidos: '' } };
 const TOPE = 500;
 const vista = $('#vista'), ventana = $('#ventana');
@@ -124,9 +124,9 @@ let ultimo = '';
 function pintar(alFinal) {
   numeros();
   const dentro = E.sec === 'chats' ? E.chat : E.sec === 'pedidos' ? E.pedido : null;
-  const html = E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
+  const html = E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : E.sec === 'inicio' ? verInicio() : E.sec === 'clientes' ? verClientes() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
   document.body.classList.toggle('chat-abierto', E.sec === 'chats' && !!dentro);
-  document.querySelectorAll('[data-sec]').forEach((a) => a.dataset.sec === E.sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  marcarMenu(E.sec);
   if (html === ultimo) return;
   ultimo = html;
   // Se conserva lo que el dueño está escribiendo y hasta dónde había bajado.
@@ -169,8 +169,9 @@ const chatPoner = (id, d) => cliente.from('conversaciones').update(d).eq('id', i
 const atender = async (id) => fallo(await cliente.from('alertas').update({ atendida: true }).eq('conversacion_id', id).eq('atendida', false).select('id'));
 
 async function abrirChat(id) { E.chat = id; E.msgs = []; pintar(); try { await traerMensajes(); pintar(true); } catch (e) { console.error(e); avisar('No se pudo abrir el chat.', true); } }
-const SECCIONES = ['chats', 'pagos', 'pedidos', 'plantillas'];
-function irA(sec) { E.sec = SECCIONES.includes(sec) ? sec : 'chats'; pintar(true); }
+const SECCIONES = ['inicio', 'chats', 'pagos', 'pedidos', 'clientes', 'plantillas'];
+function irA(sec) { E.sec = SECCIONES.includes(sec) ? sec : 'inicio'; entrar(); pintar(true); }
+function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); }
 window.addEventListener('hashchange', () => irA(location.hash.slice(1)));
 
 document.addEventListener('click', async (ev) => {
@@ -228,13 +229,13 @@ document.addEventListener('submit', (ev) => {
 });
 
 (async () => {
-  if (document.readyState === 'loading') await new Promise((ok) => document.addEventListener('DOMContentLoaded', ok)); // espera a plantillas.js
-  E.sec = location.hash.slice(1) || 'chats';
-  if (!SECCIONES.includes(E.sec)) E.sec = 'chats';
+  if (document.readyState === 'loading') await new Promise((ok) => document.addEventListener('DOMContentLoaded', ok)); // espera a los demás archivos
+  E.sec = location.hash.slice(1);
+  if (!SECCIONES.includes(E.sec)) E.sec = 'inicio';
   pintarMenu(E.sec);
   try {
     const s = await abrirSesion(); if (!s) return;
-    E.agente = s.agente; await traer(); pintar();
+    E.agente = s.agente; await traer(); entrar(); pintar();
   } catch (e) { console.error(e); vista.innerHTML = `<p class="vacio"><b>No se pudo cargar tu panel</b>${escapar(cliente ? 'Revisa tu internet y recarga la página.' : e.message)}</p>`; return; }
   setInterval(async () => { if (document.hidden || E.ocupado || ventana.open) return; try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); } }, 8000);
 })();
