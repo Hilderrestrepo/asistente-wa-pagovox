@@ -30,13 +30,15 @@
   const z = (id) => document.getElementById(id), codigo = new URLSearchParams(location.hash.slice(1)).get('c') || '';
   const llano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   let productos = [];
+  // Algunas categorías traen puntos adelante para que queden de primeras; al cliente no se le muestran.
+  const limpia = (c) => String(c || '').replace(/^[^\p{L}\p{N}]+/u, '') || 'Otros';
   const foto = (ruta, url) => ruta ? SUPABASE_URL + '/storage/v1/object/public/productos/' + ruta.split('/').map(encodeURIComponent).join('/') : /^https:\/\//.test(url || '') ? url : '';
   function pintar() {
     const q = llano(z('buscar').value).split(/\s+/).filter(Boolean), cat = z('categoria').value, lista = z('lista');
     lista.textContent = '';
     let ultima = null, ul;
     for (const [nombre, categoria, precio, presentacion, ruta, url] of productos) {
-      const c = categoria || 'Otros';
+      const c = limpia(categoria);
       if (cat && c !== cat) continue;
       const t = llano(nombre + ' ' + presentacion + ' ' + c);
       if (!q.every((p) => t.includes(p))) continue;
@@ -59,7 +61,7 @@
       if (!r.ok || !d) return no();
       productos = d.productos;
       z('negocio').textContent = d.negocio; document.title = d.negocio;
-      z('categoria').append(new Option('Todas las categorías', ''), ...[...new Set(productos.map((p) => p[1] || 'Otros'))].map((c) => new Option(c, c)));
+      z('categoria').append(new Option('Todas las categorías', ''), ...[...new Set(productos.map((p) => limpia(p[1])))].map((c) => new Option(c, c)));
       z('filtros').hidden = !productos.length;
       if (d.whatsapp) { z('pedir').href = 'https://wa.me/' + d.whatsapp + '?text=' + encodeURIComponent('Hola, vi su menú y quiero hacer un pedido.'); z('pedir').hidden = false; }
       pintar();
