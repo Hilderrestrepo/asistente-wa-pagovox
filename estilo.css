@@ -107,3 +107,8 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 #timbre .bots{display:flex;gap:6px;align-items:center}#timbre .bots button{background:var(--tinta)}#timbre .bots button.texto{background:none;color:var(--tinta)}
 .bien-timbre{font-weight:700;color:var(--verde)}#zonaTimbre ol{padding-left:20px}#zonaTimbre .botones{margin-top:16px}
 #timbre .toca{display:inline;font-size:14px}
+.cuenta-uso{margin-top:8px;font-variant-numeric:tabular-nums}.cuenta-uso b{font-size:27px;font-weight:800;letter-spacing:-.02em}
+.barra{height:12px;border-radius:6px;background:var(--celeste);overflow:hidden;margin:8px 0 10px}.barra i{display:block;height:100%;min-width:3px;border-radius:6px;background:var(--azul)}.barra.cerca i{background:#d98a00}.barra.lleno i{background:var(--rojo)}
+.uso-inicio{display:block;padding:18px 20px;color:inherit;text-decoration:none}.uso-inicio h2{font-size:17px}
+.tabla-uso{margin:14px 0}.tabla-uso th,.tabla-uso td{padding:10px 0;font-size:15px}.tabla-uso td{padding-left:14px}.tabla-uso th{font-weight:500}.tabla-uso small{display:block;font-size:13px;color:var(--gris);font-weight:400}.tabla-uso tfoot th,.tabla-uso tfoot td{font-weight:700;border:0}
+.nota-envio{margin-top:8px;font-size:13px;color:var(--gris)}.conf .tarjeta .boton{margin-top:14px}#zonaTarjeta ol{padding-left:20px;margin:10px 0 0}#zonaPlan .tarjeta>h2+p{margin-top:8px}

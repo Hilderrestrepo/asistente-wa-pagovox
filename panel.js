@@ -66,7 +66,7 @@ function verChat() {
   }).join('');
   const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`
     : !h ? '<p class="sub">El bot responde este chat. Para escribir tú, pulsa <b>Tomar el chat</b>.</p>'
-    : `<form id="envio"><textarea id="texto" aria-label="Tu mensaje" placeholder="Escribe tu mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea><button type="submit">Enviar</button></form>`;
+    : `<form id="envio"><textarea id="texto" aria-label="Tu mensaje" placeholder="Escribe tu mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea><button type="submit">Enviar</button></form>${notaEnvio()}`;
   return `<section class="det" aria-label="Conversación"><header class="cab"><div><button type="button" class="texto volver" data-volver>Volver a los chats</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
     <div>${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="${h ? 'claro' : ''}" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Tomar el chat'}</button></div></header>
     <div class="msgs" id="msgs">${ms || '<p class="sub">Sin mensajes.</p>'}</div><div class="escribe">${pie}</div></section>`;
@@ -233,7 +233,7 @@ document.addEventListener('submit', (ev) => {
     const r = await fetch(SUPABASE_URL + '/functions/v1/panel', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + data.session?.access_token }, body: JSON.stringify({ conversacion_id: id, texto }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error('envío'), { amable: j.error });
-    E.borrador[id] = '';
+    E.borrador[id] = ''; cargarUso();
     if (j.aviso) avisar(j.aviso, true);
   });
 });

@@ -80,6 +80,9 @@
     <div id="zonaTimbre"><p class="sub">Revisando…</p></div>
   </div>
 
+  <div data-seccion="plan" id="zonaPlan"></div>
+  <div data-seccion="negocios" id="zonaNegocios"></div>
+
   <div class="tarjeta" data-seccion="memorias">
     <div id="guiaMemorias"></div>
     
@@ -103,6 +106,7 @@
 <script src="ayuda.js"></script>
 <script src="timbre.js"></script>
 <script src="conexion.js"></script>
+<script src="plan.js"></script>
 <script>
 
   let usuario = null;
@@ -122,12 +126,16 @@
     seguimiento: ['Seguimiento', 'Si un cliente pide una cotización y no contesta, el bot le vuelve a escribir.'],
     timbre: ['Timbre', 'Te avisa cuando un cliente necesita que lo atienda una persona.'],
     conexion: ['Conexión de WhatsApp', 'El número donde atiende el bot y a quién le responde.'],
+    plan: ['Mi plan', 'Los mensajes que salen por el asistente cada mes y lo que cobra Meta.'],
+    negocios: ['Negocios', 'Todos los que usan el asistente. Solo tú ves esta pantalla.'],
   };
   function verSeccion() {
     const k = SECCION[location.hash.slice(1)] ? location.hash.slice(1) : 'conexion';
     document.querySelectorAll('[data-seccion]').forEach((t) => { t.hidden = t.dataset.seccion !== k; });
     document.getElementById('tituloSeccion').textContent = SECCION[k][0]; document.getElementById('textoSeccion').textContent = SECCION[k][1];
     marcarMenu(k); scrollTo(0, 0);
+    if (k === 'plan' && agente) { pintarPlan(); cargarUso(); }
+    if (k === 'negocios' && agente) cargarNegocios();
   }
   window.addEventListener('hashchange', verSeccion);
 
@@ -141,6 +149,8 @@
     document.getElementById('contenedorSesion').classList.add('oculto');
     document.getElementById('contenedorApp').classList.remove('oculto');
     document.getElementById('infoSesion').textContent = 'Sesión: ' + usuario.email;
+    if (location.hash === '#plan') pintarPlan();
+    if (location.hash === '#negocios') cargarNegocios();
     await cargarAgente();
   }
 

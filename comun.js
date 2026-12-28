@@ -41,7 +41,7 @@ const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
   ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos']]],
   ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
-  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion']]],
+  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
 ];
 function pintarMenu(actual) {
   $('#menu').className = 'nav';
@@ -83,6 +83,7 @@ async function abrirSesion() {
   if ($('#negocio')) $('#negocio').textContent = agente.negocio;
   pintarBot(agente);
   if (typeof empezarTimbre === 'function') empezarTimbre(agente);
+  if (typeof empezarUso === 'function') empezarUso();
   return { usuario, agente };
 }
 

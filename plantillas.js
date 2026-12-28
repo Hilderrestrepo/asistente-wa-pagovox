@@ -119,7 +119,7 @@ function enviarPl(plantilla, chat, persona) {
   abrirPl(`<form id="formEnvioPl"><div class="crear"><div><h2>Enviar plantilla</h2>
     ${c ? `<p style="margin-top:10px">Para <b>${escapar(chatNombre(c))}</b></p><label for="plCual">Plantilla</label><select id="plCual">${utiles.map((p) => `<option value="${escapar(p.id)}">${escapar(tituloPl(p.nombre))}</option>`).join('')}</select>`
     : `<label for="plPara">¿A quién?</label><select id="plPara"><option value="">Escoge un cliente</option>${E.chats.map((x) => `<option value="${x.id}">${escapar(chatNombre(x))}</option>`).join('')}<option value="otro">Otro número</option></select><div id="plOtro" class="filtros" hidden><div><label for="plTel">Celular</label><input id="plTel" type="tel" autocomplete="off" placeholder="300 123 4567"></div><div><label for="plCliente">Nombre (opcional)</label><input id="plCliente" maxlength="80" autocomplete="off"></div></div>`}
-    <div id="plDatos"></div><p class="sub" style="margin-top:14px">Escríbele solo a clientes que te dieron permiso. Meta puede cobrarte este mensaje.</p></div><aside><h3>Así le llega al cliente</h3><div id="plVista"></div></aside></div><p id="errorPl" class="mensaje error" role="alert"></p>
+    <div id="plDatos"></div><p class="sub" style="margin-top:14px">Escríbele solo a clientes que te dieron permiso. <span id="plCosto"></span></p></div><aside><h3>Así le llega al cliente</h3><div id="plVista"></div></aside></div><p id="errorPl" class="mensaje error" role="alert"></p>
     <div class="botones fijos"><button type="submit">Enviar</button><button type="button" class="claro" data-cerrar>Cancelar</button></div></form>`, true);
   datosEnvio();
 }
@@ -127,6 +127,7 @@ const plEnvio = () => P.lista.find((p) => p.id === P.envio.plantilla);
 function datosEnvio() {
   const p = plEnvio();
   $('#plDatos').innerHTML = p.variables.map((v) => `<label for="val${escapar(v)}">${/^\d+$/.test(v) ? 'Dato ' + v : escapar(tituloPl(v))}</label><input id="val${escapar(v)}" data-dato="${escapar(v)}" maxlength="300" autocomplete="off">`).join('');
+  $('#plCosto').innerHTML = notaPlantilla(p.tipo);
   vistaEnvio();
 }
 const vistaEnvio = () => { $('#plVista').innerHTML = celular(plEnvio(), valoresDe('#plDatos')); };
@@ -206,7 +207,7 @@ document.addEventListener('submit', (ev) => {
     if (Object.values(valores).some((x) => !x)) return errorPl('Llena todos los datos del mensaje.');
     trabajarPl(b, 'Enviando…', async () => {
       const j = await servidorPl({ accion: 'enviar', nombre: p.nombre, idioma: p.idioma, valores, ...(para === 'persona' ? { telefono: de.telefono, cliente: de.nombre } : para === 'otro' ? { telefono: $('#plTel').value, cliente: $('#plCliente').value } : { conversacion_id: para }) });
-      ventana.close();
+      ventana.close(); cargarUso();
       avisar(j.aviso || 'WhatsApp recibió la plantilla y la está entregando.', !!j.aviso);
       try { await traer(); pintar(); } catch (e) { console.error(e); }
     });
