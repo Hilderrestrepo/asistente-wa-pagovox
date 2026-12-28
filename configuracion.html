@@ -39,9 +39,9 @@
       <label for="nombreAgente">Nombre del agente</label>
       <input id="nombreAgente" required>
       <label for="prompt">Instrucciones del agente</label>
-      <textarea id="prompt" style="min-height:320px"></textarea>
+      <textarea id="prompt" style="min-height:320px"></textarea><p class="sub cuenta-letras" id="cuentaPrompt"></p>
       <label for="estilo">Estilo de respuesta</label>
-      <textarea id="estilo"></textarea>
+      <textarea id="estilo"></textarea><p class="sub cuenta-letras" id="cuentaEstilo"></p>
       <button type="submit">Guardar agente</button>
     </form>
   </div>
@@ -92,6 +92,7 @@
     <textarea id="contenidoMemoria"></textarea>
     <button type="button" id="botonGuardarMemoria">Agregar memoria</button>
     <div id="mensajeMemoria" class="mensaje"></div>
+    <p class="sub" id="cuentaSaber" style="margin-top:14px"></p>
     <div id="listaMemorias" class="catalogo"></div>
   </div>
 
@@ -159,6 +160,7 @@
     document.getElementById('nombreAgente').value = agente.nombre || '';
     document.getElementById('prompt').value = agente.prompt || '';
     document.getElementById('estilo').value = agente.reglas_estilo || '';
+    contarLetras();
     await Promise.all([cargarConexion(), cargarProductos(), cargarMemorias(), cargarHorario()]);
   }
 
@@ -170,9 +172,18 @@
       prompt: document.getElementById('prompt').value,
       reglas_estilo: document.getElementById('estilo').value
     }).eq('id', agente.id);
-    if (error) return mostrar('mensajeAgente', error.message, 'error');
+    if (error) { console.error(error); return mostrar('mensajeAgente', porTope(error, agente) || 'No se pudo guardar. Revisa tu internet e inténtalo otra vez.', 'error'); }
     mostrar('mensajeAgente', 'Agente guardado.', 'ok');
   });
+
+  // Letras escritas de las que caben.
+  function contarLetras() {
+    for (const [id, cuenta, tope] of [['prompt', 'cuentaPrompt', agente.tope_prompt], ['estilo', 'cuentaEstilo', 2000]]) {
+      const n = document.getElementById(id).value.length, c = document.getElementById(cuenta);
+      c.textContent = `${conTope(n, tope)} letras${n > tope ? `. Sobran ${(n - tope).toLocaleString('es-CO')}` : ''}`; c.classList.toggle('rojo', n > tope);
+    }
+  }
+  document.addEventListener('input', (e) => { if (['prompt', 'estilo'].includes(e.target.id) && agente) contarLetras(); });
 
   function leerCsv(texto) {
     const lineas = texto.split(/\r?\n/).filter(l => l.trim() !== '');
@@ -199,9 +210,11 @@
     const ya = new Set(grupos.flatMap((g) => g.ps).map(huella)), nuevas = [];
     for (const f of filas) { const h = huella(f); if (!ya.has(h)) { ya.add(h); nuevas.push(f); } }
     const saltadas = filas.length - nuevas.length;
+    const caben = Math.max(0, agente.tope_productos - totalProductos);
+    if (nuevas.length > caben) return mostrar('mensajeCatalogo', `Ese archivo trae ${nuevas.length.toLocaleString('es-CO')} productos nuevos y solo caben ${caben.toLocaleString('es-CO')} más. Tu plan permite ${agente.tope_productos.toLocaleString('es-CO')}, contando cada sabor. No se subió nada.`, 'error');
     if (nuevas.length) {
       const { error } = await cliente.from('productos').insert(nuevas);
-      if (error) { console.error(error); return mostrar('mensajeCatalogo', 'No se pudo subir el catálogo. Revisa el archivo e inténtalo otra vez.', 'error'); }
+      if (error) { console.error(error); return mostrar('mensajeCatalogo', porTope(error, agente) || 'No se pudo subir el catálogo. Revisa el archivo e inténtalo otra vez.', 'error'); }
     }
     mostrar('mensajeCatalogo', `${nuevas.length} productos agregados.` + (saltadas ? ` ${saltadas} ya estaban y no se tocaron.` : ''), 'ok');
     await cargarProductos();
@@ -253,7 +266,7 @@
     document.getElementById('estadoProductos').innerHTML = grupos.length ? fichas('prod', estadoProd, [['', 'Todos', base.length], ['si', 'Disponibles', base.filter(cumple.si).length], ['no', 'Agotados', base.filter(cumple.no).length]], 'Estado del producto') : '';
     document.getElementById('cuentaProductos').textContent = !grupos.length ? '' : palabras.length || cat || estadoProd
       ? `${hay.length.toLocaleString('es-CO')} de ${grupos.length.toLocaleString('es-CO')} productos`
-      : `${grupos.length.toLocaleString('es-CO')} productos. Contando cada sabor, son ${totalProductos.toLocaleString('es-CO')}.`;
+      : `${grupos.length.toLocaleString('es-CO')} productos. Contando cada sabor, son ${conTope(totalProductos, agente.tope_productos)}.`;
     document.getElementById('listaProductos').innerHTML = hay.slice(0, visibles).map((g) => {
       const precios = [...new Set(g.ps.map((p) => Number(p.precio)))].sort((a, b) => a - b);
       const conSabor = g.ps.some((p) => p.presentacion), varios = precios.length > 1;
@@ -278,7 +291,7 @@
     const contenido = document.getElementById('contenidoMemoria').value.trim();
     if (!titulo || !contenido) return mostrar('mensajeMemoria', 'Escribe título y contenido.', 'error');
     const { error } = await cliente.from('memorias').insert({ agente_id: agente.id, titulo, contenido });
-    if (error) return mostrar('mensajeMemoria', error.message, 'error');
+    if (error) { console.error(error); return mostrar('mensajeMemoria', porTope(error, agente) || 'No se pudo guardar. Revisa tu internet e inténtalo otra vez.', 'error'); }
     document.getElementById('tituloMemoria').value = '';
     document.getElementById('contenidoMemoria').value = '';
     mostrar('mensajeMemoria', 'Memoria guardada.', 'ok');
@@ -290,6 +303,7 @@
     const { data, error } = await cliente.from('memorias').select('id,titulo,contenido').eq('agente_id', agente.id).order('creado_en', { ascending: false }).limit(1000);
     if (error) { console.error(error); document.getElementById('listaMemorias').innerHTML = '<p class="error">No se pudieron cargar las memorias. Recarga la página.</p>'; return; }
     memorias = data; pintarFaltantes();
+    document.getElementById('cuentaSaber').textContent = `${conTope(data.reduce((n, m) => n + m.titulo.length + m.contenido.length, 0), agente.tope_saber)} letras entre ${data.length === 1 ? '1 tema' : data.length + ' temas'}.`;
     document.getElementById('listaMemorias').innerHTML = data.map((m) => `<div class="prod fila-memoria"><span><b>${escapar(m.titulo)}</b>${faltantes(m.contenido) ? ' <span class="fuerte ocre">Falta completar</span>' : ''}<span class="sub corta2">${escapar(m.contenido)}</span></span><button type="button" class="texto" data-memoria="${m.id}" aria-label="Editar ${escapar(m.titulo)}">Editar</button></div>`).join('') || '<p class="sub">Ninguna todavía.</p>';
   }
 

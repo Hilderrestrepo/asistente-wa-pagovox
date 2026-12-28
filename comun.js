@@ -37,6 +37,17 @@ function avisar(texto, mal) {
   clearTimeout(relojAviso); relojAviso = setTimeout(() => { a.hidden = true; }, mal ? 7000 : 3500);
 }
 
+// Topes de tamaño: la base no deja pasarse. Aquí se explica en palabras.
+const conTope = (n, tope) => `${Number(n).toLocaleString('es-CO')} de ${Number(tope).toLocaleString('es-CO')}`;
+function porTope(e, a) {
+  const t = String(e?.message || '');
+  return t.includes('tope_prompt') ? `Las instrucciones son muy largas. Caben ${a.tope_prompt.toLocaleString('es-CO')} letras: recorta lo que se repita y pasa precios a Productos.`
+    : t.includes('tope_estilo') ? 'El estilo es muy largo. Caben 2.000 letras.'
+    : t.includes('tope_saber') ? `Ya no cabe. Entre todos los temas puedes tener ${a.tope_saber.toLocaleString('es-CO')} letras. Acorta alguno o borra lo que no uses.`
+    : t.includes('tope_productos') ? `Ya no caben más. Tu plan permite ${a.tope_productos.toLocaleString('es-CO')} productos, contando cada sabor. Borra los que no vendas o escríbenos.`
+    : t.includes('tope_nombre') ? 'Un producto tiene el nombre muy largo. Máximo 200 letras.' : '';
+}
+
 const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
   ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos']]],

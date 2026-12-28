@@ -104,7 +104,7 @@ async function conGuardado(tarea, recargar, bien) {
   try { await tarea(); dlg().close(); avisar(bien); await recargar(); }
   catch (e) {
     console.error(e); await recargar();
-    dlg().close(); avisar('No se guardó todo. Revisa la lista y tu internet, e inténtalo otra vez.', true);
+    dlg().close(); avisar(porTope(e, agente) || 'No se guardó todo. Revisa la lista y tu internet, e inténtalo otra vez.', true);
   }
 }
 
