@@ -13,16 +13,18 @@ const costoPl = (tipo) => aPesos(tipo === 'MARKETING' ? U.precios.meta_marketing
 
 // ---------- Prueba gratis y vencimiento ----------
 const fechaDe = (f) => new Date(f).toLocaleDateString('es-CO', { timeZone: ZONA, day: 'numeric', month: 'long' });
+const fechaCorta = (f) => new Date(f).toLocaleDateString('es-CO', { timeZone: ZONA, day: 'numeric', month: 'short' });
 const graciaDe = (c) => new Date(new Date(c.pagado_hasta).getTime() + 2 * 864e5);
 const cuentaInactiva = () => U?.cuenta?.estado === 'inactivo';
 const enPrueba = () => !!U?.cuenta && U.cobra && !U.cuenta.pagado_hasta;
 const botonPlan = (t) => U.cuenta.pidio_plan ? `<p class="nota"><b>Ya recibimos tu solicitud</b>, ${cuando(U.cuenta.pidio_plan)} Te escribimos para activar tu plan.</p>` : `<button type="button" data-pedirplan>${t}</button><p class="mensaje error" role="alert"></p>`;
+const planYPrecio = () => { const p = U.plan; return !p ? '' : `<p class="sub">Plan ${escapar(p.nombre)}: ${enMiles(p.mensajes)} mensajes al mes por <b>${pesos(p.precio)}</b>.${p.hasta ? ` Ese precio va hasta el ${fechaDe(p.hasta)}; después son ${pesos(p.normal)}.` : ''}</p>`; };
 function tarjetaCuenta() {
   const c = U?.cuenta; if (!c || c.estado === 'siempre') return '';
-  const caja = (clase, titulo, texto, mas = '') => `<section class="tarjeta cuenta ${clase}"><h2>${titulo}</h2><p>${texto}</p>${mas}</section>`;
+  const caja = (clase, titulo, texto, mas = '', precio = true) => `<section class="tarjeta cuenta ${clase}"><h2>${titulo}</h2><p>${texto}</p>${precio ? planYPrecio() : ''}${mas}</section>`;
   const guardado = 'Todo lo que cargaste sigue guardado y puedes atender desde tu WhatsApp.';
   if (c.estado === 'prueba') {
-    if (!c.desde) return caja('', 'Tu prueba gratis: 8 días o 100 mensajes', U.conectado ? `Los días todavía no corren. Empiezan cuando pongas el bot a <a href="configuracion.html#conexion">atender a todos</a>. Llevas ${enMiles(c.usados)} de ${enMiles(c.tope)} mensajes.` : 'Todavía no ha empezado. Prepara tu asistente con calma: carga lo que vendes, pruébalo y después conecta tu WhatsApp.');
+    if (!c.desde) return caja('', 'Tu prueba gratis: 8 días o 100 mensajes', U.conectado ? `Los días todavía no corren. Empiezan cuando pongas el bot a <a href="configuracion.html#conexion">atender a todos</a>. Llevas ${enMiles(c.usados)} de ${enMiles(c.tope)} mensajes.` : 'Todavía no ha empezado. Prepara tu asistente con calma: carga lo que vendes, pruébalo y después conecta tu WhatsApp.', '', false);
     const dias = Math.max(1, Math.ceil((new Date(c.hasta) - Date.now()) / 864e5)), faltan = Math.max(0, c.tope - c.usados), poco = dias <= 2 || faltan <= 20;
     return caja(poco ? 'cerca' : '', 'Tu prueba gratis', `Te ${dias === 1 ? 'queda <b>1 día</b>' : `quedan <b>${dias} días</b>`} y <b>${enMiles(faltan)} mensajes</b>. Va hasta el ${fechaDe(c.hasta)}.`, barraDe(c.usados, c.tope, 'Mensajes de tu prueba', false) + botonPlan('Quiero mi plan'));
   }
@@ -215,19 +217,65 @@ async function cargarNegocios() {
   const modo = (n) => !n.numero ? 'Sin WhatsApp conectado' : n.modo === 'todos' ? 'Atiende a todos' : n.modo === 'prueba' ? 'En prueba' : 'Bot apagado';
   const teDeben = ns.reduce((s, n) => s + n.compras.filter((c) => !c.pagado_en).reduce((x, c) => x + c.precio, 0), 0);
   const letras = (n) => n.tamano.prompt + n.tamano.estilo + n.tamano.saber + n.tamano.catalogo;
-  const escoge = (n, que, valor, xs) => `<select data-ajuste="${que}" data-negocio="${n.id}" aria-label="${que === 'plan' ? 'Plan' : 'Tope de productos'} de ${escapar(n.negocio)}">${[...new Set([...xs, valor])].sort((a, b) => a - b).map((v) => `<option value="${v}"${v === valor ? ' selected' : ''}>${enMiles(v)}</option>`).join('')}</select>`;
-  z.innerHTML = tarjetaSalud(salud.data) + `<div class="tarjeta"><label for="mesNegocios" style="margin-top:0">Mes</label><select id="mesNegocios">${[...new Set([NEG.mes, ...NEG.meses])].sort().reverse().map((m) => `<option value="${m}"${m === NEG.mes ? ' selected' : ''}>${mesDe(m, { year: 'numeric' })}</option>`).join('')}</select>
-      <div class="sumas" style="margin-top:16px"><p><b>${ns.length}</b> negocios</p><p><b>${enMiles(suma('enviados'))}</b> mensajes</p><p><b>${pesos(suma('ia_usd') * d)}</b> de IA</p><p><b class="${teDeben ? 'ocre' : ''}">${pesos(teDeben)}</b> te deben</p></div><p class="sub" style="margin-top:8px">El costo de la IA lo pagas tú. Incluye el chat de prueba y no incluye pasar audios a texto. Dólar a ${pesos(d)}. Se empezó a medir el 27 de diciembre de 2026.</p></div>
-    ${ns.map((n) => { const r = n.ia_respuestas + n.ia_pruebas, l = letras(n); return `<div class="tarjeta"><h2>${escapar(n.negocio)}</h2><p class="sub">${escapar(n.correo || 'Sin correo')}</p><p class="sub">${n.numero ? telBonito(n.numero) + ', ' : ''}${modo(n)}${n.cobra ? '' : '. Sin tope ni cobro'}</p>${estadoNegocio(n)}
+  const tope = (n) => { const v = n.tamano.tope_productos; return `<select data-ajuste="productos" data-negocio="${n.id}" aria-label="Tope de productos de ${escapar(n.negocio)}">${[...new Set([1500, 2000, v])].sort((a, b) => a - b).map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${enMiles(x)}</option>`).join('')}</select>`; };
+  const ficha = (n) => { const r = n.ia_respuestas + n.ia_pruebas, l = letras(n), e = resumenNegocio(n), ia = n.ia_usd * d, paga = ['activo', 'por_vencer', 'vencido'].includes(n.cuenta.estado); return `<details class="tarjeta negocio" data-ficha="${n.id}"${NF.abierto === n.id ? ' open' : ''}><summary><span><b>${escapar(n.negocio)}</b><small>${escapar(n.numero ? telBonito(n.numero) : n.correo || 'Sin correo')}</small></span><span class="der"><b class="${e[0]}">${e[1]}</b><small>${n.cobra ? `${escapar(n.plan.nombre)}, ${pesos(n.plan.precio)}${n.plan.precio !== n.plan.normal ? ' especial' : ''}` : 'Sin cobro'}</small></span></summary>
+      <p class="sub">${n.dueno ? escapar(n.dueno) + ', ' : ''}${escapar(n.correo || 'Sin correo')}</p><p class="sub">${n.numero ? telBonito(n.numero) + ', ' : ''}${modo(n)}${n.cobra ? '' : '. Sin tope ni cobro'}</p>${estadoNegocio(n)}
       ${n.compras.filter((c) => !c.pagado_en).map((c) => `<div class="nota deuda"><p><b>Te debe ${pesos(c.precio)}</b><br>Paquete de ${enMiles(c.mensajes)}, ${cuando(c.pedido_en)}</p><button type="button" data-pagado="${c.id}" data-negocio="${n.id}">Ya me pagó</button></div>`).join('')}
-      <table class="tabla-uso"><tbody><tr><th scope="row">Plan</th><td class="der">${escoge(n, 'plan', n.limite, [1000, 2000])}</td></tr><tr><th scope="row">Mensajes<small>${enMiles(n.bot)} del bot, ${enMiles(n.panel)} del panel${n.de_paquete ? `, ${enMiles(n.de_paquete)} salieron de paquetes` : ''}</small></th><td class="der">${enMiles(n.enviados)}</td></tr>
+      ${n.cobra ? formaPrecio(n) : n.especial?.nota ? `<p class="sub">${escapar(n.especial.nota)}</p>` : ''}
+      <table class="tabla-uso"><tbody>${paga ? `<tr><th scope="row">Te queda en ${mesDe(NEG.mes)}<small>Paga ${pesos(n.plan.precio)} y la IA va en ${pesos(ia)}, sin contar audios</small></th><td class="der"><b class="${n.plan.precio - ia < 0 ? 'rojo' : 'verde'}">${n.plan.precio - ia < 0 ? '-' : ''}${pesos(Math.abs(n.plan.precio - ia))}</b></td></tr>` : ''}
+      <tr><th scope="row">Mensajes<small>${enMiles(n.bot)} del bot, ${enMiles(n.panel)} del panel${n.de_paquete ? `, ${enMiles(n.de_paquete)} salieron de paquetes` : ''}</small></th><td class="der">${enMiles(n.enviados)}</td></tr>
       ${n.cobra ? `<tr><th scope="row">Guardados en paquetes</th><td class="der">${enMiles(n.saldo)}</td></tr><tr><th scope="row">Tarjeta en Meta</th><td class="der">${n.tarjeta ? 'Sí' : 'No'}</td></tr>` : ''}
       <tr><th scope="row">Plantillas</th><td class="der">${enMiles(n.pl_marketing)} marketing, ${enMiles(n.pl_utilidad)} utilidad</td></tr><tr><th scope="row">Audios</th><td class="der">${enMiles(n.audios)}</td></tr>
-      <tr><th scope="row">Tope de productos<small>Tiene ${enMiles(n.tamano.productos)}</small></th><td class="der">${escoge(n, 'productos', n.tamano.tope_productos, [1500, 2000])}</td></tr>
+      <tr><th scope="row">Tope de productos<small>Tiene ${enMiles(n.tamano.productos)}</small></th><td class="der">${tope(n)}</td></tr>
       <tr><th scope="row">Letras que lee la IA<small>${l > 160000 ? '<span class="rojo">Muy cerca del tamaño en que Claude cobra 5 veces más</span>' : 'Entre más letras, más cuesta cada respuesta'}</small></th><td class="der">${enMiles(l)}</td></tr>
-      <tr><th scope="row">Costo de la IA<small>${r ? `${conDecimal(n.ia_usd * d / r)} por respuesta, en ${enMiles(r)}` : 'Todavía sin respuestas medidas'}</small></th><td class="der"><b>${pesos(n.ia_usd * d)}</b></td></tr></tbody></table>
-      ${n.compras.some((c) => c.pagado_en) ? `<details class="guia"><summary>Paquetes pagados</summary>${n.compras.filter((c) => c.pagado_en).map((c) => `<div class="prod"><b>${enMiles(c.mensajes)} por ${pesos(c.precio)}</b><p class="sub">Pagado ${cuando(c.pagado_en)}</p></div>`).join('')}</details>` : ''}</div>`; }).join('')}`;
+      <tr><th scope="row">Costo de la IA<small>${r ? `${conDecimal(n.ia_usd * d / r)} por respuesta, en ${enMiles(r)}` : 'Todavía sin respuestas medidas'}</small></th><td class="der"><b>${pesos(ia)}</b></td></tr></tbody></table>
+      ${n.compras.some((c) => c.pagado_en) ? `<details class="guia"><summary>Paquetes pagados</summary>${n.compras.filter((c) => c.pagado_en).map((c) => `<div class="prod"><b>${enMiles(c.mensajes)} por ${pesos(c.precio)}</b><p class="sub">Pagado ${cuando(c.pagado_en)}</p></div>`).join('')}</details>` : ''}</details>`; };
+  fichaNegocio = ficha;
+  z.innerHTML = `<div class="tarjeta buscar-negocio"><label for="qNegocios" style="margin-top:0">Buscar negocio</label><input id="qNegocios" type="search" placeholder="Nombre, teléfono o correo" autocomplete="off" value="${escapar(NF.q)}"><div id="fichasNegocios"></div></div><div id="listaNegocios"></div>
+    <div class="tarjeta"><label for="mesNegocios" style="margin-top:0">Mes</label><select id="mesNegocios">${[...new Set([NEG.mes, ...NEG.meses])].sort().reverse().map((m) => `<option value="${m}"${m === NEG.mes ? ' selected' : ''}>${mesDe(m, { year: 'numeric' })}</option>`).join('')}</select>
+      <div class="sumas" style="margin-top:16px"><p><b>${ns.length}</b> negocios</p><p><b>${enMiles(suma('enviados'))}</b> mensajes</p><p><b>${pesos(suma('ia_usd') * d)}</b> de IA</p><p><b class="${teDeben ? 'ocre' : ''}">${pesos(teDeben)}</b> te deben</p></div><p class="sub" style="margin-top:8px">El costo de la IA lo pagas tú. Incluye el chat de prueba y no incluye pasar audios a texto. Dólar a ${pesos(d)}. Se empezó a medir el 27 de diciembre de 2026.</p></div>
+    <div class="tarjeta"><h2>Precio normal de los planes</h2><p class="sub">Lo pagan todos los que no tienen precio especial.</p>${NEG.planes.map((p) => `<form data-precioplan="${p.clave}" class="precio-plan"><label for="pp_${p.clave}">${escapar(p.nombre)}, ${enMiles(p.mensajes)} mensajes al mes</label><div><input id="pp_${p.clave}" inputmode="numeric" autocomplete="off" value="${enMiles(p.precio)}"><button type="submit" class="claro">Guardar</button></div></form>`).join('')}<p id="mensajePlanes" class="mensaje" role="status"></p></div>
+    ${tarjetaSalud(salud.data)}`;
+  pintarNegocios();
 }
+// ---------- Buscador, filtros y precio especial ----------
+const NF = { q: '', filtro: 'todos', abierto: null };
+let fichaNegocio = () => '';
+const grupoNegocio = (n) => ({ siempre: 'activo', activo: 'activo', prueba: 'prueba', por_vencer: 'vence', vencido: 'vence', inactivo: 'inactivo' })[n.cuenta.estado];
+const resumenNegocio = (n) => { const c = n.cuenta; return c.pidio_plan ? ['ocre', 'Quiere su plan'] : c.estado === 'siempre' ? ['verde', 'Siempre activo'] : c.estado === 'prueba' ? c.desde ? ['ocre', `Prueba hasta el ${fechaCorta(c.hasta)}`] : ['', n.numero ? 'Conectado, sin empezar' : 'Preparando'] : c.estado === 'activo' ? ['verde', `Activo, ${fechaCorta(c.pagado_hasta)}`] : c.estado === 'por_vencer' ? ['ocre', `Vence el ${fechaCorta(c.pagado_hasta)}`] : c.estado === 'vencido' ? ['rojo', `Venció el ${fechaCorta(c.pagado_hasta)}`] : ['rojo', 'Inactivo']; };
+function pintarNegocios() {
+  const pasa = { todos: () => true, plan: (n) => !!n.cuenta.pidio_plan, prueba: (n) => grupoNegocio(n) === 'prueba', activo: (n) => grupoNegocio(n) === 'activo', vence: (n) => grupoNegocio(n) === 'vence', inactivo: (n) => grupoNegocio(n) === 'inactivo' };
+  const q = plano(NF.q.trim()), num = q.replace(/[\s().+-]/g, ''), tel = /^\d{3,}$/.test(num) ? num : '';
+  const hallados = NEG.negocios.filter((n) => !q || [n.negocio, n.correo, n.dueno].some((t) => plano(t).includes(q)) || (tel && String(n.numero || '').includes(tel)));
+  const cuenta = (k) => hallados.filter(pasa[k]).length, l = hallados.filter(pasa[NF.filtro]);
+  $('#fichasNegocios').innerHTML = fichas('negocios', NF.filtro, [['todos', 'Todos'], ['plan', 'Quieren su plan'], ['prueba', 'En prueba'], ['activo', 'Activos'], ['vence', 'Por vencer'], ['inactivo', 'Inactivos']].map(([k, t]) => [k, t, cuenta(k)]), 'Filtrar negocios');
+  const van = l.slice(0, 50);
+  $('#listaNegocios').innerHTML = van.map(fichaNegocio).join('') + (l.length > 50 ? `<p class="sub vacio-neg">Se muestran 50 de ${enMiles(l.length)}. Escribe el nombre para encontrar los demás.</p>` : !l.length ? `<p class="sub vacio-neg">${q ? 'No encontramos ningún negocio con ese dato.' : 'No hay negocios aquí.'}</p>` : '');
+}
+document.addEventListener('input', (e) => { if (e.target.id === 'qNegocios') { NF.q = e.target.value; pintarNegocios(); } });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-filtro=negocios]'); if (b) { NF.filtro = b.dataset.valor; pintarNegocios(); } });
+document.addEventListener('toggle', (e) => { const id = e.target.dataset?.ficha; if (id) NF.abierto = e.target.open ? id : NF.abierto === id ? null : NF.abierto; }, true);
+const leerPesos = (t) => { const x = t.replace(/[$\s]/g, ''); return /^\d{1,3}([.,]\d{3})+$|^\d+$/.test(x) ? Number(x.replace(/[.,]/g, '')) : NaN; };
+function formaPrecio(n) {
+  const x = n.especial || {}, vencio = x.precio && x.hasta && new Date(x.hasta) < Date.now(), v = vencio ? null : x.precio, dura = v && x.hasta ? 'igual' : 'siempre';
+  const ops = [...(dura === 'igual' ? [['igual', `Hasta el ${fechaDe(x.hasta)}`]] : []), ['siempre', 'Para siempre'], ['1', 'Por 1 mes'], ['3', 'Por 3 meses'], ['6', 'Por 6 meses'], ['12', 'Por 12 meses']];
+  return `<form class="precio-negocio" data-especial="${n.id}"><label for="pl_${n.id}">Plan</label><select id="pl_${n.id}" data-ajuste="plan" data-negocio="${n.id}">${NEG.planes.map((p) => `<option value="${p.clave}"${p.clave === n.plan.clave ? ' selected' : ''}>${escapar(p.nombre)}, ${pesos(p.precio)}</option>`).join('')}</select>
+    <div class="filtros"><div><label for="pe_${n.id}">Precio especial al mes</label><input id="pe_${n.id}" name="precio" inputmode="numeric" autocomplete="off" placeholder="Vacío: paga ${pesos(n.plan.normal)}" value="${v ? enMiles(v) : ''}"></div><div><label for="du_${n.id}">Hasta cuándo</label><select id="du_${n.id}" name="duracion">${ops.map(([k, t]) => `<option value="${k}"${k === dura ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    ${vencio ? `<p class="sub">Tuvo ${pesos(x.precio)} hasta el ${fechaDe(x.hasta)}.</p>` : ''}<label for="no_${n.id}">Nota para ti</label><input id="no_${n.id}" name="nota" maxlength="300" autocomplete="off" placeholder="El cliente no la ve" value="${escapar(x.nota || '')}">
+    <button type="submit">Guardar precio</button><p class="mensaje" role="status"></p></form>`;
+}
+document.addEventListener('submit', async (e) => {
+  const f = e.target, id = f.dataset?.especial, plan = f.dataset?.precioplan; if (!id && !plan) return;
+  e.preventDefault();
+  const m = id ? f.querySelector('.mensaje') : $('#mensajePlanes'), decir = (t) => { m.textContent = t; m.className = 'mensaje error'; };
+  const escrito = (id ? f.precio.value : $('#pp_' + plan).value).trim(), v = escrito ? leerPesos(escrito) : null;
+  if (v === null && plan) return decir('Escribe el precio.');
+  if (v !== null && !(v >= 1000 && v <= 5000000)) return decir('Escribe el precio completo, por ejemplo 20.000.');
+  const b = f.querySelector('[type=submit]'); b.disabled = true;
+  const { data, error } = await cliente.rpc(id ? 'poner_precio_especial' : 'poner_precio_plan', id ? { p_agente: id, p_precio: v, p_duracion: f.duracion.value, p_nota: f.nota.value } : { p_plan: plan, p_precio: v });
+  if (error || !data) { console.error(error); b.disabled = false; return decir('No se pudo guardar. Inténtalo otra vez.'); }
+  avisar(id ? v ? `Precio especial guardado: ${pesos(v)}.` : 'Guardado. Paga el precio normal.' : `Precio guardado: ${pesos(v)}.`); await cargarNegocios(); cargarUso();
+});
 async function ajustarNegocio(id, que, valor, bien) {
   const { data, error } = await cliente.rpc('ajustar_negocio', { p_agente: id, p_que: que, p_valor: String(valor) });
   if (error || !data) console.error(error);
@@ -236,7 +284,7 @@ async function ajustarNegocio(id, que, valor, bien) {
 }
 document.addEventListener('change', (e) => {
   if (e.target.id === 'mesNegocios') { mesNeg = e.target.value; cargarNegocios(); }
-  const d = e.target.dataset; if (d?.ajuste) ajustarNegocio(d.negocio, d.ajuste, e.target.value, d.ajuste === 'plan' ? `Plan de ${enMiles(e.target.value)} mensajes activado.` : `Ahora caben ${enMiles(e.target.value)} productos.`);
+  const d = e.target.dataset; if (d?.ajuste) ajustarNegocio(d.negocio, d.ajuste, e.target.value, d.ajuste === 'plan' ? `Plan ${NEG.planes.find((p) => p.clave === e.target.value).nombre} activado.` : `Ahora caben ${enMiles(e.target.value)} productos.`);
 });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-pagado]'); if (!b) return;
