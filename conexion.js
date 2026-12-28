@@ -46,7 +46,7 @@ function pintarConexion(todo) {
   const caida = conexion?.estado === 'desconectada';
   c.innerHTML = `${caida ? `<p class="fuerte rojo">El ${escapar(telBonito(conexion.numero))} se desconectó ${cuando(conexion.desconectado_en)} y el bot no lo está atendiendo.</p>` : agente.phone_number_id ? '<p class="sub">Hoy usas el número de prueba de Meta. Al conectar el tuyo, el bot deja de responder en el de prueba.</p>' : ''}
     <p style="margin-top:10px"><b>Antes de empezar</b></p>
-    <ul><li>El número debe estar en la app <b>WhatsApp Business</b>, actualizada, y con el celular a la mano.</li><li>Si ese número ya está conectado a otro bot o programa de mensajes, <b>allá deja de funcionar</b>. Primero desconéctalo en el celular: Ajustes, Cuenta, Plataforma de negocios.</li><li>WhatsApp Web se cierra y hay que volver a vincularlo. Las listas de difusión dejan de funcionar.</li></ul>
+    <ul><li>El número debe estar en la app <b>WhatsApp Business</b>, actualizada, y con el celular a la mano.</li><li>Si ese número ya está conectado a otro bot o programa de mensajes, <b>allá deja de funcionar</b>. Primero desconéctalo en el celular: Ajustes, Cuenta, Plataforma de negocios.</li><li>WhatsApp Web se cierra y hay que volver a vincularlo. Las listas de difusión dejan de funcionar.</li><li>Creamos en tu cuenta una plantilla llamada <b>tarjeta_lista</b>. Sirve para comprobar tu tarjeta si después quieres más de 1.000 mensajes al mes. No se envía sola ni cuesta nada tenerla.</li></ul>
     ${campoNumeros('numerosPrueba')}
     <button type="button" id="conectarWA"${listoMeta() ? '' : ' disabled'}>${listoMeta() ? 'Conectar mi WhatsApp' : 'Cargando…'}</button><div id="mensajeConexion" class="mensaje" role="status"></div>`;
   if (!enPantalla) cargarSdk();
@@ -68,6 +68,13 @@ async function pedirServidor(cuerpo) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error('servidor'), { amable: j.error });
   return j;
+}
+// Plantilla con la que después se comprueba la tarjeta. Se pide apenas conecta, porque Meta puede tardar en aprobarla.
+async function prepararTarjeta() {
+  try {
+    const { data } = await cliente.auth.getSession();
+    await fetch(SUPABASE_URL + '/functions/v1/plantillas', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + data.session?.access_token }, body: JSON.stringify({ accion: 'tarjeta', preparar: true }) });
+  } catch (e) { console.error(e); } // no afecta la conexión
 }
 async function refrescarAgente() {
   const { data } = await cliente.from('agentes').select('*').eq('id', agente.id).limit(1);
@@ -106,6 +113,7 @@ async function terminarRegreso() {
   document.getElementById('conexion').innerHTML = '<p><b>Conectando tu WhatsApp…</b></p><p class="sub">No cierres esta página. Son unos segundos.</p>';
   try {
     const j = await pedirServidor({ accion: 'conectar', code: q.get('code'), regreso: true, numeros_prueba: p.numeros });
+    prepararTarjeta();
     await fin(`Listo, ${j.numero || 'tu número'} quedó conectado. Escríbele desde un número de prueba.`, 'ok');
   } catch (e) { console.error(e); await fin(e.amable || 'No se pudo conectar. Revisa tu internet e inténtalo otra vez.', 'error'); }
 }
@@ -116,7 +124,7 @@ async function terminarConexion(code, numeros) {
   for (let i = 0; i < 20 && !esperaMeta.datos; i++) await new Promise((ok) => setTimeout(ok, 200));
   try {
     const j = await pedirServidor({ accion: 'conectar', code, waba_id: esperaMeta.datos?.waba_id, phone_number_id: esperaMeta.datos?.phone_number_id, numeros_prueba: numeros });
-    await refrescarAgente();
+    prepararTarjeta(); await refrescarAgente();
     mostrar('mensajeConexion', `Listo, ${j.numero || 'tu número'} quedó conectado. Escríbele desde un número de prueba.`, 'ok');
   } catch (e) {
     console.error(e); pintarConexion(true);
