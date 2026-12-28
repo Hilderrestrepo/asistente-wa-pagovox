@@ -22,6 +22,7 @@ async function traer() {
   E.chats = fallo(c); E.pagos = fallo(p); E.pedidos = fallo(q);
   await cargarFunciones();
   if (E.sec === 'citas' && prendida('citas')) await cargarCitas();
+  if (E.sec === 'carta' && prendida('menu')) await cargarCarta();
   if (prendida('resumen')) { const r = await cliente.rpc('mi_resumen'); if (r.error) console.error(r.error); else E.resumen = r.data; } else E.resumen = null;
   if (E.chat) await traerMensajes();
 }
@@ -151,7 +152,7 @@ let ultimo = '';
 function pintar(alFinal) {
   numeros();
   const dentro = E.sec === 'chats' ? E.chat : E.sec === 'pedidos' ? E.pedido : null;
-  const html = E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : E.sec === 'inicio' ? verInicio() : E.sec === 'clientes' ? verClientes() : E.sec === 'probar' ? verProbar() : E.sec === 'comenzar' ? verComenzar() : E.sec === 'citas' ? verCitas() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
+  const html = E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : E.sec === 'inicio' ? verInicio() : E.sec === 'clientes' ? verClientes() : E.sec === 'probar' ? verProbar() : E.sec === 'comenzar' ? verComenzar() : E.sec === 'citas' ? verCitas() : E.sec === 'carta' ? verCarta() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
   document.body.classList.toggle('chat-abierto', E.sec === 'chats' && !!dentro);
   marcarMenu(E.sec);
   if (html === ultimo) return;
@@ -196,9 +197,9 @@ const chatPoner = (id, d) => cliente.from('conversaciones').update(d).eq('id', i
 const atender = async (id) => fallo(await cliente.from('alertas').update({ atendida: true }).eq('conversacion_id', id).eq('atendida', false).select('id'));
 
 async function abrirChat(id) { E.chat = id; E.msgs = []; pintar(); try { await traerMensajes(); pintar(true); } catch (e) { console.error(e); avisar('No se pudo abrir el chat.', true); } }
-const SECCIONES = ['inicio', 'chats', 'pagos', 'pedidos', 'clientes', 'plantillas', 'probar', 'comenzar', 'citas'];
+const SECCIONES = ['inicio', 'chats', 'pagos', 'pedidos', 'clientes', 'plantillas', 'probar', 'comenzar', 'citas', 'carta'];
 function irA(sec) { if (sec.startsWith('chat-')) { E.sec = 'chats'; history.replaceState(null, '', '#chats'); return abrirChat(sec.slice(5)); } E.sec = SECCIONES.includes(sec) ? sec : 'inicio'; entrar(); pintar(true); }
-function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); if (E.sec === 'probar') cargarProbar(); if (E.sec === 'citas') refrescarCitas(); }
+function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); if (E.sec === 'probar') cargarProbar(); if (E.sec === 'citas') refrescarCitas(); if (E.sec === 'carta') cargarCarta().then(() => pintar()); }
 // Un negocio nuevo empieza por contarnos qué vende.
 const esNuevo = () => !E.agente.prompt?.trim();
 window.addEventListener('hashchange', () => irA(location.hash.slice(1)));

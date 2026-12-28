@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Menú</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+.carta{max-width:640px;margin:0 auto;padding:0 14px 96px}.carta h1{margin:18px 0 10px}
+.carta .filtros{position:sticky;top:0;background:var(--fondo,#f3f4fa);padding:8px 0;display:grid;gap:8px;z-index:1}.carta input,.carta select{width:100%;margin:0}
+.carta h2{margin:18px 0 6px;font-size:1.05rem}
+.carta ul{list-style:none;margin:0;padding:0}.carta li{display:flex;gap:12px;align-items:center;background:#fff;border-radius:12px;padding:10px;margin-bottom:8px;content-visibility:auto;contain-intrinsic-size:auto 84px}
+.carta li img,.carta li .sin{width:64px;height:64px;border-radius:8px;object-fit:contain;flex:none;background:#eef0f8}
+.carta li div{flex:1;min-width:0}.carta li p{margin:0;overflow-wrap:anywhere}.carta li b{font-variant-numeric:tabular-nums}
+.pedir{position:fixed;left:14px;right:14px;bottom:14px;max-width:612px;margin:0 auto;display:flex;justify-content:center;align-items:center;min-height:52px;border-radius:12px;background:#0b7a3b;color:#fff;font-weight:700;text-decoration:none}.pedir[hidden]{display:none}
+</style>
+</head>
+<body>
+<main class="carta">
+<h1 id="negocio">Cargando…</h1>
+<div class="filtros" id="filtros" hidden><input type="search" id="buscar" placeholder="Buscar un producto" aria-label="Buscar un producto"><select id="categoria" aria-label="Categoría"></select></div>
+<div id="lista"></div>
+</main>
+<a class="pedir" id="pedir" hidden target="_blank" rel="noopener">Pedir por WhatsApp</a>
+<script src="comun.js"></script>
+<script>
+// Página pública: cualquiera con el enlace ve los productos disponibles. No pide entrar.
+(() => {
+  const z = (id) => document.getElementById(id), codigo = new URLSearchParams(location.hash.slice(1)).get('c') || '';
+  const llano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let productos = [];
+  const foto = (ruta, url) => ruta ? SUPABASE_URL + '/storage/v1/object/public/productos/' + ruta.split('/').map(encodeURIComponent).join('/') : /^https:\/\//.test(url || '') ? url : '';
+  function pintar() {
+    const q = llano(z('buscar').value).split(/\s+/).filter(Boolean), cat = z('categoria').value, lista = z('lista');
+    lista.textContent = '';
+    let ultima = null, ul;
+    for (const [nombre, categoria, precio, presentacion, ruta, url] of productos) {
+      const c = categoria || 'Otros';
+      if (cat && c !== cat) continue;
+      const t = llano(nombre + ' ' + presentacion + ' ' + c);
+      if (!q.every((p) => t.includes(p))) continue;
+      if (c !== ultima) { ultima = c; const h = document.createElement('h2'); h.textContent = c; ul = document.createElement('ul'); lista.append(h, ul); }
+      const li = document.createElement('li'), src = foto(ruta, url), img = document.createElement(src ? 'img' : 'span');
+      if (src) { img.loading = 'lazy'; img.alt = ''; img.src = src; } else img.className = 'sin';
+      const d = document.createElement('div'), n = document.createElement('p'), v = document.createElement('p'), b = document.createElement('b');
+      n.textContent = nombre + (presentacion && !llano(nombre).includes(llano(presentacion)) ? ' · ' + presentacion : '');
+      b.textContent = Number(precio) > 0 ? '$' + Math.round(precio).toLocaleString('es-CO') : 'Pregunta el precio';
+      v.append(b); d.append(n, v); li.append(img, d); ul.append(li);
+    }
+    if (!lista.childElementCount) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = productos.length ? 'No encontramos ese producto.' : 'Todavía no hay productos.'; lista.append(p); }
+  }
+  async function cargar() {
+    const no = () => { z('negocio').textContent = 'Este menú no está disponible'; };
+    if (!/^[0-9a-f]{12}$/.test(codigo)) return no();
+    try {
+      const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/carta_publica', { method: 'POST', headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ p_codigo: codigo }) });
+      const d = await r.json();
+      if (!r.ok || !d) return no();
+      productos = d.productos;
+      z('negocio').textContent = d.negocio; document.title = d.negocio;
+      z('categoria').append(new Option('Todas las categorías', ''), ...[...new Set(productos.map((p) => p[1] || 'Otros'))].map((c) => new Option(c, c)));
+      z('filtros').hidden = !productos.length;
+      if (d.whatsapp) { z('pedir').href = 'https://wa.me/' + d.whatsapp + '?text=' + encodeURIComponent('Hola, vi su menú y quiero hacer un pedido.'); z('pedir').hidden = false; }
+      pintar();
+    } catch (e) { console.error(e); z('negocio').textContent = 'No se pudo cargar. Revisa tu internet y recarga.'; }
+  }
+  let reloj;
+  z('buscar').addEventListener('input', () => { clearTimeout(reloj); reloj = setTimeout(pintar, 200); });
+  z('categoria').addEventListener('change', pintar);
+  window.addEventListener('hashchange', () => location.reload());
+  cargar();
+})();
+</script>
+</body>
+</html>

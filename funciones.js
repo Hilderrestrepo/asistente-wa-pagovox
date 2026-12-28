@@ -2,8 +2,8 @@
 const F = { mias: null, todas: null };
 const prendida = (k) => !!F.mias?.some((f) => f.clave === k && f.incluida && f.prendida);
 
-// El menú solo muestra Citas a quien la tiene prendida.
-function menuCitas() { const a = $('[data-sec=citas]'); if (a) a.hidden = !prendida('citas'); }
+// El menú solo muestra Citas y «Menú y QR» a quien las tiene prendidas.
+function menuCitas() { for (const [sec, k] of [['citas', 'citas'], ['carta', 'menu']]) { const a = $(`[data-sec=${sec}]`); if (a) a.hidden = !prendida(k); } }
 
 async function cargarFunciones() {
   const { data, error } = await cliente.rpc('mis_funciones');
