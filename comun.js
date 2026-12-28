@@ -201,7 +201,7 @@ if ('serviceWorker' in navigator) {
   const tocados = new Set();
   document.addEventListener('input', (e) => tocados.add(e.target), true);
   const ocupado = () => [...tocados].some((c) => c.isConnected && (c.type === 'checkbox' || c.type === 'radio' ? c.checked !== c.defaultChecked : c.value !== ''))
-    || (typeof SON !== 'undefined' && !SON.paused) || !!document.querySelector('dialog[open]');
+    || (typeof SON !== 'undefined' && !SON.paused) || (typeof VOZ !== 'undefined' && !!VOZ.estado) || !!document.querySelector('dialog[open]');
   let yaHabia = !!navigator.serviceWorker.controller, pendiente = false;
   const recargar = () => {
     if (!pendiente || ocupado()) return;

@@ -74,7 +74,7 @@ function verChat() {
     return `<div class="m ${m.autor}"><div>${quienEscribio(m)}${dentroDelMensaje(m)}<small>${m.autor === 'cliente' ? 'Cliente, ' : ''}${cuando(m.enviado_en)}</small></div></div>`;
   }).join('');
   const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`
-    : `<form id="envio"><textarea id="texto" aria-label="Tu mensaje" placeholder="Escribe tu mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea><button type="submit">Enviar</button></form>${notaPausa(c, h)}${notaEnvio()}`;
+    : `${compositor(c)}${notaPausa(c, h)}${notaEnvio()}`;
   return `<section class="det" aria-label="Conversación"><header class="cab"><div><button type="button" class="texto volver" data-volver>Volver a los chats</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
     <div><button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle nunca</button> ${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="claro" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Pausar el bot'}</button></div></header>
     <div class="msgs" id="msgs">${ms || '<p class="sub">Sin mensajes.</p>'}</div><div class="escribe">${pie}</div></section>`;

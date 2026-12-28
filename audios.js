@@ -19,7 +19,7 @@ SON.addEventListener('ended', () => { SON.currentTime = 0; pintarAudios(); });
 async function tocar(ruta) {
   if (S.ruta === ruta && SON.src) { if (SON.paused) await SON.play(); else SON.pause(); return; }
   SON.pause(); S.ruta = ruta; delete S.falla[ruta];
-  const u = await enlaceFoto(ruta);
+  const u = ruta.startsWith('blob:') ? ruta : await enlaceFoto(ruta); // blob: lo que se acaba de grabar
   if (S.ruta !== ruta) return; // tocó otro mientras tanto
   if (!u) { S.ruta = ''; S.falla[ruta] = 'Este audio ya no está guardado'; return pintarAudios(); }
   SON.src = u; SON.playbackRate = SON.defaultPlaybackRate = S.vel;
