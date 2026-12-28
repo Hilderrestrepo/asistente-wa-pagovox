@@ -123,16 +123,43 @@ document.addEventListener('click', async (e) => {
 });
 
 // ---------- Negocios: solo la ve el administrador ----------
+const dolares = (n) => 'US$' + Number(n).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const leerDolares = (t) => { const s = t.replace(/[^\d.,]/g, ''); return /^(\d+([.,]\d{1,2})?|\d{1,3}([.,]\d{3})+([.,]\d{1,2})?)$/.test(s) ? Number(s.replace(/[.,](?=\d{3})/g, '').replace(',', '.')) : NaN; };
+function tarjetaSalud(s) {
+  if (!s) return '<div class="tarjeta"><p class="error">No se pudo cargar el saldo de Claude.</p></div>';
+  const dias = Math.min(3, (Date.now() - new Date(s.desde || Date.now())) / 864e5), porDia = dias >= 1 ? s.gasto_3dias / dias : 0, quedan = porDia ? Math.floor(s.saldo / porDia) : 0;
+  return `<div class="tarjeta"><h2>Saldo de Claude</h2>
+    ${s.saldo === null ? '<p class="sub">Escribe el saldo que ves en Claude y te avisamos antes de que se acabe.</p>' : `<p class="sumas" style="margin-top:8px"><span><b class="${s.saldo <= 2 ? 'rojo' : ''}">${dolares(s.saldo)}</b> aproximado</span></p><p class="sub">${porDia ? (quedan > 60 ? 'Alcanza para más de 2 meses' : quedan < 1 ? 'Alcanza para menos de un día' : `Alcanza para unos ${quedan} día${quedan === 1 ? '' : 's'}`) + ' al ritmo actual. ' : ''}Cuando recargues, escribe el nuevo. Último cambio: ${cuando(s.puesto_en)}</p>`}
+    <form id="formSaldo"><label for="saldoClaude">Saldo que ves en Claude, en dólares</label><input id="saldoClaude" inputmode="decimal" autocomplete="off" placeholder="Ej.: 4,83"><div class="botones"><button type="submit">Guardar saldo</button><a class="boton claro" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener">Ver mi saldo en Claude</a></div><p id="mensajeSaldo" class="mensaje" role="status"></p></form></div>
+    <div class="tarjeta"><h2>Cómo va el bot</h2><p class="sub">Últimas 24 horas, todos los negocios.</p><table class="tabla-uso"><tbody>
+      <tr><th scope="row">Se demora en contestar</th><td class="der">${s.respuestas ? `${Math.max(1, Math.round(s.medio / 1000))} segundos` : 'Sin datos'}</td></tr>
+      <tr><th scope="row">Respuestas</th><td class="der">${enMiles(s.respuestas)}</td></tr>
+      <tr><th scope="row">Veces que la IA estuvo ocupada<small>El bot insiste solo</small></th><td class="der">${enMiles(s.ocupada)}</td></tr>
+      <tr><th scope="row">Clientes esperando ahora</th><td class="der${s.esperando ? ' ocre' : ''}">${enMiles(s.esperando)}</td></tr>
+      <tr><th scope="row">Fallas</th><td class="der${s.fallas ? ' rojo' : ''}">${enMiles(s.fallas)}</td></tr></tbody></table>
+      <p class="sub">Si el saldo baja o el bot se pone lento, te suena el timbre en los celulares donde lo activaste.</p></div>`;
+}
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'formSaldo') return;
+  e.preventDefault();
+  const v = leerDolares($('#saldoClaude').value), b = e.target.querySelector('[type=submit]');
+  if (!(v >= 0 && v <= 100000)) return mostrar('mensajeSaldo', 'Escribe solo el valor, por ejemplo 4,83.', 'error');
+  b.disabled = true;
+  const { error } = await cliente.rpc('poner_saldo_ia', { p_usd: v });
+  if (error) { console.error(error); b.disabled = false; return mostrar('mensajeSaldo', 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
+  avisar(`Saldo guardado: ${dolares(v)}.`); await cargarNegocios();
+});
 async function cargarNegocios() {
   const z = $('#zonaNegocios'); if (!z) return;
-  const { data, error } = await cliente.rpc('uso_negocios', mesNeg ? { p_mes: mesNeg } : {});
+  const [{ data, error }, salud] = await Promise.all([cliente.rpc('uso_negocios', mesNeg ? { p_mes: mesNeg } : {}), cliente.rpc('salud_sistema')]);
+  if (salud.error) console.error(salud.error);
   if (error) { console.error(error); z.innerHTML = '<div class="tarjeta"><p class="error">No se pudo cargar.</p></div>'; return; }
   NEG = data; const d = NEG.dolar, ns = NEG.negocios, suma = (k) => ns.reduce((s, n) => s + Number(n[k]), 0);
   const modo = (n) => !n.numero ? 'Sin WhatsApp conectado' : n.modo === 'todos' ? 'Atiende a todos' : n.modo === 'prueba' ? 'En prueba' : 'Bot apagado';
   const teDeben = ns.reduce((s, n) => s + n.compras.filter((c) => !c.pagado_en).reduce((x, c) => x + c.precio, 0), 0);
   const letras = (n) => n.tamano.prompt + n.tamano.estilo + n.tamano.saber + n.tamano.catalogo;
   const escoge = (n, que, valor, xs) => `<select data-ajuste="${que}" data-negocio="${n.id}" aria-label="${que === 'plan' ? 'Plan' : 'Tope de productos'} de ${escapar(n.negocio)}">${[...new Set([...xs, valor])].sort((a, b) => a - b).map((v) => `<option value="${v}"${v === valor ? ' selected' : ''}>${enMiles(v)}</option>`).join('')}</select>`;
-  z.innerHTML = `<div class="tarjeta"><label for="mesNegocios" style="margin-top:0">Mes</label><select id="mesNegocios">${[...new Set([NEG.mes, ...NEG.meses])].sort().reverse().map((m) => `<option value="${m}"${m === NEG.mes ? ' selected' : ''}>${mesDe(m, { year: 'numeric' })}</option>`).join('')}</select>
+  z.innerHTML = tarjetaSalud(salud.data) + `<div class="tarjeta"><label for="mesNegocios" style="margin-top:0">Mes</label><select id="mesNegocios">${[...new Set([NEG.mes, ...NEG.meses])].sort().reverse().map((m) => `<option value="${m}"${m === NEG.mes ? ' selected' : ''}>${mesDe(m, { year: 'numeric' })}</option>`).join('')}</select>
       <div class="sumas" style="margin-top:16px"><p><b>${ns.length}</b> negocios</p><p><b>${enMiles(suma('enviados'))}</b> mensajes</p><p><b>${pesos(suma('ia_usd') * d)}</b> de IA</p><p><b class="${teDeben ? 'ocre' : ''}">${pesos(teDeben)}</b> te deben</p></div><p class="sub" style="margin-top:8px">El costo de la IA lo pagas tú. Incluye el chat de prueba y no incluye pasar audios a texto. Dólar a ${pesos(d)}. Se empezó a medir el 27 de diciembre de 2026.</p></div>
     ${ns.map((n) => { const r = n.ia_respuestas + n.ia_pruebas, l = letras(n); return `<div class="tarjeta"><h2>${escapar(n.negocio)}</h2><p class="sub">${escapar(n.correo || 'Sin correo')}</p><p class="sub">${n.numero ? telBonito(n.numero) + ', ' : ''}${modo(n)}${n.cobra ? '' : '. Sin tope ni cobro'}</p>
       ${n.compras.filter((c) => !c.pagado_en).map((c) => `<div class="nota deuda"><p><b>Te debe ${pesos(c.precio)}</b><br>Paquete de ${enMiles(c.mensajes)}, ${cuando(c.pedido_en)}</p><button type="button" data-pagado="${c.id}" data-negocio="${n.id}">Ya me pagó</button></div>`).join('')}

@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v22';
+const CACHE = 'asistente-wa-v23';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -64,14 +64,14 @@ self.addEventListener('push', (event) => {
     ventanas.forEach((v) => v.postMessage('timbre'));
     const abierto = !d.prueba && ventanas.some((v) => v.visibilityState === 'visible'); // ya está sonando en pantalla
     await self.registration.showNotification(d.titulo || 'Un cliente te necesita', {
-      body: d.texto || 'Abre el panel para atenderlo.', icon: 'logo-192.png', tag: d.prueba ? 'timbre-prueba' : d.plan ? 'plan' : 'timbre-' + (d.chat || ''), renotify: true, requireInteraction: !d.prueba,
-      data: { chat: d.chat || '', plan: !!d.plan }, ...(abierto ? { silent: true } : { vibrate: [400, 150, 400, 150, 400] })
+      body: d.texto || 'Abre el panel para atenderlo.', icon: 'logo-192.png', tag: d.prueba ? 'timbre-prueba' : d.plan ? 'plan' : d.sistema ? 'sistema' : 'timbre-' + (d.chat || ''), renotify: true, requireInteraction: !d.prueba,
+      data: { chat: d.chat || '', plan: !!d.plan, sistema: !!d.sistema }, ...(abierto ? { silent: true } : { vibrate: [400, 150, 400, 150, 400] })
     });
   })());
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const { chat, plan } = event.notification.data || {}, url = new URL(chat ? 'panel.html#chat-' + chat : 'configuracion.html#' + (plan ? 'plan' : 'timbre'), self.registration.scope).href;
+  const { chat, plan, sistema } = event.notification.data || {}, url = new URL(chat ? 'panel.html#chat-' + chat : 'configuracion.html#' + (plan ? 'plan' : sistema ? 'negocios' : 'timbre'), self.registration.scope).href;
   event.waitUntil((async () => {
     const v = (await self.clients.matchAll({ type: 'window' }))[0];
     if (v) { try { await v.focus(); if (await v.navigate(url)) return; } catch (_) { /* se abre otra */ } }
