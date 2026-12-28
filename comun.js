@@ -52,7 +52,7 @@ const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
   ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos']]],
   ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
-  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
+  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['ignorados', 'A quiénes no contesta', 'configuracion.html#ignorados'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
 ];
 function pintarMenu(actual) {
   $('#menu').className = 'nav';
@@ -120,6 +120,23 @@ function dialogoBot(html) {
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgBot'; document.body.append(d); }
   d.innerHTML = html; if (!d.open) d.showModal();
 }
+// «No contestarle nunca»: familia, empleados, proveedores.
+const telLimpio = (t) => { const n = String(t ?? '').replace(/\D/g, ''); return /^3\d{9}$/.test(n) ? '57' + n : n; };
+let ignorarA = null, alIgnorar = async () => {};
+function pedirIgnorar(telefono, nombre) {
+  ignorarA = { telefono, nombre: nombre || null };
+  dialogoBot(`<h2>¿No contestarle nunca a ${escapar(nombre || telBonito(telefono))}?</h2><p style="margin:8px 0 12px">El bot no le responde ni le escribe. Su chat deja de salir en este panel y sus mensajes nuevos quedan solo en tu WhatsApp.</p><p class="sub">Puedes devolverlo cuando quieras en <b>A quiénes no contesta</b>.</p><p class="mensaje error" role="alert"></p><div class="botones"><button type="button" data-siignorar>Sí, no contestarle</button><button type="button" class="claro" data-bot="cerrar">Cancelar</button></div>`);
+}
+const guardarIgnorados = (xs) => cliente.from('ignorados').upsert(xs.map((x) => ({ agente_id: BOT.id, telefono: x.telefono, nombre: x.nombre ? String(x.nombre).slice(0, 80) : null })), { onConflict: 'agente_id,telefono', ignoreDuplicates: true });
+const quitarIgnorado = (telefono) => cliente.from('ignorados').delete().eq('agente_id', BOT.id).eq('telefono', telefono).select('telefono');
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ignorar],[data-siignorar]'); if (!b) return;
+  if (b.dataset.ignorar) return pedirIgnorar(b.dataset.ignorar, b.dataset.nombre);
+  b.disabled = true;
+  const { error } = await guardarIgnorados([ignorarA]);
+  if (error) { console.error(error); b.disabled = false; $('#dlgBot .error').textContent = 'No se pudo guardar. Revisa tu internet e inténtalo otra vez.'; return; }
+  $('#dlgBot').close(); avisar('Listo. El bot no le vuelve a contestar.'); await alIgnorar(ignorarA.telefono);
+});
 async function abrirApagar() {
   // «Hasta mañana» usa la hora en que abre el negocio ese día.
   const man = dia(Date.now() + 864e5); let abre = '07:00';

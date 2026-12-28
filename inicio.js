@@ -6,7 +6,7 @@ async function cargarPasos() {
   N.cargando = true;
   try {
     const una = (t) => cliente.from(t).select('id').eq('agente_id', E.agente.id).limit(1);
-    const [c, p, m, a, ej] = await Promise.all([cliente.from('conexiones_whatsapp').select('estado').eq('agente_id', E.agente.id).limit(1), una('productos'), cliente.from('memorias').select('contenido').eq('agente_id', E.agente.id).limit(1000), cliente.from('agentes').select('*').eq('id', E.agente.id).limit(1), una('productos').eq('categoria_oficial', EJEMPLO)]);
+    const [c, p, m, a, ej, ig] = await Promise.all([cliente.from('conexiones_whatsapp').select('estado').eq('agente_id', E.agente.id).limit(1), una('productos'), cliente.from('memorias').select('contenido').eq('agente_id', E.agente.id).limit(1000), cliente.from('agentes').select('*').eq('id', E.agente.id).limit(1), una('productos').eq('categoria_oficial', EJEMPLO), cliente.from('ignorados').select('telefono').eq('agente_id', E.agente.id).limit(1)]);
     const ag = fallo(a)[0]; if (ag) E.agente = ag;
     const conectado = fallo(c)[0]?.estado === 'activa';
     const temas = fallo(m), faltan = temas.filter((x) => faltantes(x.contenido)).length, ejemplos = fallo(ej).length > 0;
@@ -17,6 +17,7 @@ async function cargarPasos() {
       ['Completa los datos de tu negocio', faltan ? `Te ${faltan === 1 ? 'falta 1 tema' : `faltan ${faltan} temas`}: envíos, pagos, dirección.` : 'Envíos, pagos, dirección.', 'configuracion.html#memorias', temas.length > 0 && !faltan],
       ['Pon tus productos y precios', ejemplos ? 'Hoy tienes productos de ejemplo. Cámbialos por los tuyos.' : 'El bot cotiza con esta lista.', 'configuracion.html#productos', fallo(p).length > 0 && !ejemplos],
       ['Conecta tu WhatsApp', E.agente.phone_number_id && !conectado ? 'Hoy usas el número de prueba de Meta.' : 'Sigues usándolo en tu celular como siempre.', 'configuracion.html#conexion', conectado],
+      ['Escoge a quiénes no les contesta', 'Tu familia, tus empleados y tus proveedores.', 'configuracion.html#ignorados', !!fallo(ig).length],
       ['Ponlo a atender a todos', 'Primero lo pruebas con uno o dos celulares.', 'configuracion.html#conexion', conectado && E.agente.modo_bot === 'todos'],
     ];
   } catch (e) { console.error(e); }
@@ -43,6 +44,7 @@ async function cargarClientes() {
       const x = fallo(await cliente.from('clientes').select('id,nombre,telefono,creado_en').eq('agente_id', E.agente.id).order('creado_en', { ascending: false }).order('id').range(filas.length, filas.length + 999));
       filas.push(...x); if (x.length < 1000) break;
     }
+    N.ignorados = new Set(fallo(await cliente.from('ignorados').select('telefono').eq('agente_id', E.agente.id).limit(1000)).map((x) => x.telefono));
     N.clientes = filas; N.error = '';
   } catch (e) { console.error(e); N.error = 'No se pudieron cargar los clientes. Revisa tu internet y recarga la página.'; }
   if (E.sec === 'clientes' && !ventana.open) pintar();
@@ -56,7 +58,7 @@ function verClientes() {
   return `<div class="hoja pila"><header class="cabeza"><div><h1>Clientes</h1><p class="sub" style="margin-top:6px">Se guardan solos cuando escriben. También puedes agregarlos tú.</p></div><button type="button" data-clnuevo>Agregar cliente</button></header>
     ${N.error ? `<p class="error">${N.error}</p>` : ''}
     ${todos.length ? `<div class="filtros"><div class="ancho"><label for="qClientes">Buscar</label><input id="qClientes" type="search" placeholder="Nombre o celular" value="${escapar(N.q)}"></div><div><label for="ordenClientes">Orden</label><select id="ordenClientes">${[['reciente', 'Más recientes'], ['compra', 'Los que más compran'], ['nombre', 'Por nombre']].map(([v, t]) => `<option value="${v}"${v === N.orden ? ' selected' : ''}>${t}</option>`).join('')}</select></div></div><p class="sub">${l.length.toLocaleString('es-CO')} ${l.length === 1 ? 'cliente' : 'clientes'}</p>` : ''}
-    <section class="tarjeta">${l.slice(0, 200).map((c) => `<article class="fila-cliente"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><div class="cuerpo"><b>${escapar(c.nombre || 'Sin nombre')}</b><div class="sub">${telBonito(c.telefono)}${c.n ? `, ${c.n} ${c.n === 1 ? 'compra' : 'compras'} por ${pesos(c.v)}` : ''}</div></div><div class="acciones">${c.chat ? `<a href="#chats" data-irchat="${c.chat.id}">Chat</a>` : ''}<button type="button" class="texto" data-clplantilla="${c.id}">Enviar plantilla</button><button type="button" class="texto" data-cleditar="${c.id}" aria-label="Editar ${escapar(nombreDe(c))}">Editar</button></div></article>`).join('') || `<p class="vacio">${!N.clientes ? 'Cargando clientes…' : todos.length ? 'Ningún cliente coincide.' : '<b>Todavía no hay clientes</b>Cuando alguien escriba, aparece aquí.'}</p>`}</section>${l.length > 200 ? '<p class="sub">Se muestran 200. Usa el buscador para encontrar los demás.</p>' : ''}</div>`;
+    <section class="tarjeta">${l.slice(0, 200).map((c) => `<article class="fila-cliente"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><div class="cuerpo"><b>${escapar(c.nombre || 'Sin nombre')}</b><div class="sub">${telBonito(c.telefono)}${c.n ? `, ${c.n} ${c.n === 1 ? 'compra' : 'compras'} por ${pesos(c.v)}` : ''}${N.ignorados?.has(c.telefono) ? '. <b>El bot no le contesta</b>' : ''}</div></div><div class="acciones">${c.chat ? `<a href="#chats" data-irchat="${c.chat.id}">Chat</a>` : ''}<button type="button" class="texto" data-clplantilla="${c.id}">Enviar plantilla</button>${N.ignorados?.has(c.telefono) ? `<button type="button" class="texto" data-clatender="${escapar(c.telefono)}">Volver a contestarle</button>` : `<button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle</button>`}<button type="button" class="texto" data-cleditar="${c.id}" aria-label="Editar ${escapar(nombreDe(c))}">Editar</button></div></article>`).join('') || `<p class="vacio">${!N.clientes ? 'Cargando clientes…' : todos.length ? 'Ningún cliente coincide.' : '<b>Todavía no hay clientes</b>Cuando alguien escriba, aparece aquí.'}</p>`}</section>${l.length > 200 ? '<p class="sub">Se muestran 200. Usa el buscador para encontrar los demás.</p>' : ''}</div>`;
 }
 function abrirCliente(c) {
   abrirPl(`<form id="formCliente" data-id="${c?.id || ''}"><h2>${c ? 'Editar cliente' : 'Agregar cliente'}</h2><label for="clNombre">Nombre</label><input id="clNombre" maxlength="80" autocomplete="off" value="${escapar(c?.nombre)}">
@@ -68,6 +70,7 @@ document.addEventListener('click', (ev) => {
   const d = b.dataset, de = (id) => N.clientes.find((c) => c.id === id);
   if ('clnuevo' in d) abrirCliente(null);
   else if (d.cleditar) abrirCliente(de(d.cleditar));
+  else if (d.clatender) { b.disabled = true; quitarIgnorado(d.clatender).then(async (r) => { if (r.error) { console.error(r.error); b.disabled = false; return avisar('No se pudo guardar. Inténtalo otra vez.', true); } avisar('El bot vuelve a contestarle.'); await alIgnorar(''); }); }
   else if (d.clplantilla) { const c = de(d.clplantilla); plantillaPara(b, E.chats.find((x) => x.telefono === c.telefono)?.id, c); }
 });
 document.addEventListener('input', (ev) => { if (ev.target.id === 'qClientes') { N.q = ev.target.value; pintar(); } });

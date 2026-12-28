@@ -38,7 +38,7 @@ function pintarConexion(todo) {
     const op = (v, t, d) => `<label class="opcion"><input type="radio" name="modo" value="${v}"${m === v ? ' checked' : ''}><span><b>${t}</b><span class="sub">${d}</span></span></label>`;
     c.innerHTML = `<p class="estado-wa"><span class="fuerte verde">Conectado</span> <b>${escapar(telBonito(conexion.numero))}</b>${conexion.nombre ? ', ' + escapar(conexion.nombre) : ''}</p><p class="sub">Desde ${cuando(conexion.conectado_en)}</p>
       <form id="formModo"><fieldset><legend>¿A quién le responde el bot?</legend>
-      ${op('prueba', 'Solo a los números de prueba', 'Los demás chats siguen solo en tu celular y no aparecen aquí.')}${op('todos', 'A todos los clientes', 'A cualquiera que te escriba, también familia y proveedores.')}${op('apagado', 'A nadie', 'Los chats llegan al panel, pero respondes tú.')}</fieldset>
+      ${op('prueba', 'Solo a los números de prueba', 'Los demás chats siguen solo en tu celular y no aparecen aquí.')}${op('todos', 'A todos los clientes', 'A cualquiera que te escriba, menos a los de tu lista <a href="#ignorados">A quiénes no contesta</a>.')}${op('apagado', 'A nadie', 'Los chats llegan al panel, pero respondes tú.')}</fieldset>
       <div id="zonaPrueba"${m === 'prueba' ? '' : ' hidden'}>${campoNumeros('numerosPrueba')}</div>
       <button type="submit">Guardar</button> <button type="button" class="texto rojo" id="desconectarWA">Desconectar</button></form><div id="mensajeConexion" class="mensaje" role="status"></div>`;
     return;
@@ -154,7 +154,7 @@ document.addEventListener('submit', async (ev) => {
     if (!n.buenos.length) return mostrar('mensajeConexion', 'Escribe al menos un número de prueba, o escoge «A nadie».', 'error');
     d.numeros_prueba = n.buenos;
   }
-  if (modo === 'todos' && agente.modo_bot !== 'todos' && b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = 'Sí, responder a todos'; return mostrar('mensajeConexion', (ejemplosCargados().length ? 'Ojo: todavía tienes productos de ejemplo y el bot los va a ofrecer. ' : '') + 'El bot le va a responder a todo el que te escriba. ¿Seguro?', 'error'); }
+  if (modo === 'todos' && agente.modo_bot !== 'todos' && b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = 'Sí, responder a todos'; return mostrar('mensajeConexion', (ejemplosCargados().length ? 'Ojo: todavía tienes productos de ejemplo y el bot los va a ofrecer. ' : '') + 'El bot le va a responder a todo el que te escriba, también a tu familia y proveedores, menos a los que pusiste en «A quiénes no contesta». ¿Seguro?', 'error'); }
   b.disabled = true;
   const { data, error } = await cliente.from('agentes').update(d).eq('id', agente.id).select('*');
   if (error || !data.length) { console.error(error); b.disabled = false; return mostrar('mensajeConexion', 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
