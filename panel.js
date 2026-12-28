@@ -20,6 +20,8 @@ async function traer() {
   ]);
   if (fallo(a)[0]) { Object.assign(E.agente, a.data[0]); pintarBot(E.agente); }
   E.chats = fallo(c); E.pagos = fallo(p); E.pedidos = fallo(q);
+  await cargarFunciones();
+  if (prendida('resumen')) { const r = await cliente.rpc('mi_resumen'); if (r.error) console.error(r.error); else E.resumen = r.data; } else E.resumen = null;
   if (E.chat) await traerMensajes();
 }
 async function traerMensajes() {
@@ -112,6 +114,8 @@ function verPagos() {
     ${rev.length ? `<section class="pila" style="gap:12px"><h2>Ya revisados</h2><div class="tarjeta">${hechos}</div></section>` : ''}</div>`;
 }
 
+// «Alistado» solo sale cuando el negocio usa los avisos del pedido.
+const pasosPedido = () => [['cobrado_en', 'Cobrado'], ...(prendida('avisos') ? [['alistado_en', 'Alistado']] : []), ['enviado_en', 'Enviado'], ['entregado_en', 'Entregado']];
 function verPedidos() {
   const cl = (p) => p.conversaciones?.clientes || {};
   const base = E.pedidos.filter((p) => enFecha(p.creado_en, E.fecha.pedidos) && coincide(E.q.pedidos, [cl(p).nombre, p.numero, Math.round(p.total), ...(p.items || []).map((x) => x.nombre)], cl(p).telefono));
@@ -123,8 +127,8 @@ function verPedidos() {
 function verPedido() {
   const p = E.pedidos.find((x) => x.id === E.pedido);
   if (!p) return '<section class="det"><p class="vacio"><b>Elige un pedido</b>Aquí verás los productos y los pagos.</p></section>';
-  const cl = p.conversaciones?.clientes, campos = [['cobrado_en', 'Cobrado'], ['enviado_en', 'Enviado'], ['entregado_en', 'Entregado']];
-  const nivel = p.entregado_en ? 3 : p.enviado_en ? 2 : p.cobrado_en ? 1 : 0;
+  const cl = p.conversaciones?.clientes, campos = pasosPedido();
+  const nivel = campos.reduce((n, [k], i) => p[k] ? i + 1 : n, 0);
   const pasos = campos.map(([, t], i) => `<button type="button" class="${nivel > i ? 'hecho' : nivel === i ? 'sigue' : ''}" aria-pressed="${nivel > i}" data-paso="${i}" ${i > nivel ? 'disabled' : ''}>${t}<small>${nivel > i ? (p[campos[i][0]] ? cuando(p[campos[i][0]]) : 'Listo') : nivel === i ? 'Pulsa para marcar' : 'Pendiente'}</small></button>`).join('');
   const buenos = p.pagos.filter((x) => x.estado !== 'rechazado'), falta = Number(p.total) - buenos.reduce((s, x) => s + Number(x.monto), 0);
   const e = { por_revisar: ['Por revisar', 'ocre'], confirmado: ['Sí llegó', 'verde'], rechazado: ['No llegó', 'rojo'] };
@@ -215,9 +219,13 @@ document.addEventListener('click', async (ev) => {
   else if (d.destino !== undefined) { ventana.close(); hacer(null, async () => cambio(await cliente.from('pagos').update({ cotizacion_id: d.destino || null }).eq('id', d.de).select('id')), 'Pago movido.'); }
   else if ('cerrar' in d) ventana.close();
   else if (d.paso) {
-    const p = E.pedidos.find((x) => x.id === E.pedido), i = Number(d.paso), c = ['cobrado_en', 'enviado_en', 'entregado_en'], quitar = !!p[c[i]] || c.slice(i + 1).some((k) => p[k]);
+    const p = E.pedidos.find((x) => x.id === E.pedido), i = Number(d.paso), c = pasosPedido().map((x) => x[0]), quitar = !!p[c[i]] || c.slice(i + 1).some((k) => p[k]);
     // Quitar un paso también quita los que siguen.
-    hacer(b, async () => cambio(await cliente.from('cotizaciones').update(quitar ? Object.fromEntries(c.slice(i).map((k) => [k, null])) : { [c[i]]: new Date().toISOString() }).eq('id', p.id).select('id')));
+    hacer(b, async () => {
+      cambio(await cliente.from('cotizaciones').update(quitar ? Object.fromEntries(c.slice(i).map((k) => [k, null])) : { [c[i]]: new Date().toISOString() }).eq('id', p.id).select('id'));
+      const paso = c[i].replace('_en', '');
+      if (!quitar && paso !== 'cobrado' && prendida('avisos')) await avisarAlCliente(paso, p.id);
+    });
   }
   else if (d.foto) {
     const u = await enlaceFoto(d.foto);

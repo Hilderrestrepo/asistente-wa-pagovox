@@ -131,3 +131,26 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 .nota-pausa{margin-top:8px;font-size:13px}
 .escribe .mic{flex:none;width:46px;height:46px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--celeste);color:var(--azul)}.mic svg{width:22px;height:22px;fill:currentColor}
 .voz{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}.voz .audio{flex:1 1 100%}.voz .grabando{flex:1;min-width:150px;color:#b3261e;font-weight:700}
+
+/* Funciones del plan y resumen del día */
+.funciones .funcion { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid rgba(18,26,62,.12); }
+.funciones .funcion:first-child { border-top: 0; padding-top: 0; }
+.funciones .funcion h2 { font-size: 17px; margin: 0 0 4px; }
+.funciones .funcion > div { min-width: 0; }
+.funciones .cerrada h2 { opacity: .55; }
+.candado { font-size: 14px; font-weight: 600; margin: 6px 0 0; }
+.interruptor { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; margin: 0; font-size: 12px; font-weight: 700; cursor: pointer; }
+.interruptor input { appearance: none; width: 52px; height: 30px; margin: 0; padding: 0; border: 0; border-radius: 30px; background: #b8bccb; position: relative; cursor: pointer; transition: background .15s; }
+.interruptor input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
+.interruptor input:checked { background: #157f4a; }
+.interruptor input:checked::after { left: 25px; }
+.reparto { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.reparto th, .reparto td { padding: 9px 4px; border-bottom: 1px solid rgba(18,26,62,.12); text-align: center; }
+.reparto th[scope=row], .reparto th:first-child { text-align: left; font-weight: 600; }
+.reparto small { display: block; font-weight: 400; opacity: .65; }
+.reparto input { width: 22px; height: 22px; margin: 0; }
+.resumen-dia h3 { margin: 14px 0 4px; font-size: 15px; }
+.resumen-dia ul { margin: 0; padding-left: 18px; }
+.resumen-dia { padding: 18px 20px; }
+.resumen-dia .sumas p { margin: 6px 0 0; }
+@media (max-width: 520px) { .pasos button:first-child:nth-last-child(4), .pasos button:first-child:nth-last-child(4) ~ button { flex-basis: 40%; } }

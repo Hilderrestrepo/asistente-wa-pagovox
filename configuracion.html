@@ -84,7 +84,9 @@
 
   <div class="tarjeta" data-seccion="archivos"><div id="zonaArchivos"><p class="sub">Cargando…</p></div></div>
   <div class="tarjeta" data-seccion="ignorados"><div id="zonaIgnorados"><p class="sub">Cargando…</p></div></div>
+  <div class="tarjeta funciones" data-seccion="funciones"><div id="zonaFunciones"><p class="sub">Cargando…</p></div></div>
   <div data-seccion="plan" id="zonaPlan"></div>
+  <div class="tarjeta" data-seccion="negocios"><details class="guia"><summary>Qué trae cada plan</summary><p class="sub">Marca las funciones de cada plan. Se guarda de una vez.</p><div id="zonaReparto"><p class="sub">Cargando…</p></div></details></div>
   <div data-seccion="negocios" id="zonaNegocios"></div>
 
   <div class="tarjeta" data-seccion="memorias">
@@ -112,6 +114,7 @@
 <script src="timbre.js"></script>
 <script src="conexion.js"></script>
 <script src="plan.js"></script>
+<script src="funciones.js"></script>
 <script src="cobro.js"></script>
 <script src="ignorados.js"></script>
 <script src="archivos.js"></script>
@@ -139,6 +142,7 @@
     archivos: ['Videos y archivos', 'El bot se los envía a tus clientes cuando se cumple lo que escribas en cada uno.'],
     ignorados: ['A quiénes no contesta', 'Tu familia, tus empleados y tus proveedores. El bot nunca les responde.'],
     plan: ['Mi plan', 'Los mensajes que salen por el asistente cada mes y lo que cobra Meta.'],
+    funciones: ['Funciones', 'Prende solo lo que quieras usar.'],
     negocios: ['Negocios', 'Todos los que usan el asistente. Solo tú ves esta pantalla.'],
   };
   function verSeccion() {
@@ -147,7 +151,8 @@
     document.getElementById('tituloSeccion').textContent = SECCION[k][0]; document.getElementById('textoSeccion').textContent = SECCION[k][1];
     marcarMenu(k); scrollTo(0, 0);
     if (k === 'plan' && agente) { pintarPlan(); cargarUso(); }
-    if (k === 'negocios' && agente) cargarNegocios();
+    if (k === 'negocios' && agente) { cargarNegocios(); pintarReparto(); }
+    if (k === 'funciones' && agente) pintarFunciones();
     if (k === 'conexion' && agente) cargarUso();
   }
   window.addEventListener('hashchange', verSeccion);
@@ -163,7 +168,8 @@
     document.getElementById('contenedorApp').classList.remove('oculto');
     document.getElementById('infoSesion').textContent = 'Sesión: ' + usuario.email;
     if (location.hash === '#plan') pintarPlan();
-    if (location.hash === '#negocios') cargarNegocios();
+    if (location.hash === '#negocios') { cargarNegocios(); pintarReparto(); }
+    if (location.hash === '#funciones') pintarFunciones();
     await cargarAgente();
   }
 
