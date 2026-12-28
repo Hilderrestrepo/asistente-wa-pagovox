@@ -31,15 +31,17 @@ function preguntar(titulo, texto, opciones) {
   });
 }
 
-const renglon = (p, i) => `<div class="renglon" data-i="${i}"><div><label for="sab${i}">Sabor o presentación</label><input id="sab${i}" data-c="presentacion" maxlength="80" value="${escapar(p.presentacion)}" placeholder="Sin sabor"></div><div><label for="pre${i}">Precio</label><input id="pre${i}" data-c="precio" inputmode="decimal" value="${p.precio == null ? '' : escapar(verPrecio(p.precio))}" placeholder="18.600"></div><label class="marca-disp"><input type="checkbox" data-c="disponible" ${p.disponible ? 'checked' : ''}> Disponible</label><button type="button" class="texto rojo" data-quitar="${i}">Borrar</button></div>`;
+const renglon = (p, i) => `<div class="renglon" data-i="${i}">${cuadroFoto(i, p.foto)}<div><label for="sab${i}">Sabor o presentación</label><input id="sab${i}" data-c="presentacion" maxlength="80" value="${escapar(p.presentacion)}" placeholder="Sin sabor"></div><div><label for="pre${i}">Precio</label><input id="pre${i}" data-c="precio" inputmode="decimal" value="${p.precio == null ? '' : escapar(verPrecio(p.precio))}" placeholder="18.600"></div><label class="marca-disp"><input type="checkbox" data-c="disponible" ${p.disponible ? 'checked' : ''}> Disponible</label><button type="button" class="texto rojo" data-quitar="${i}">Borrar</button></div>`;
 
 function abrirProducto(g) {
   const ps = g ? g.ps.map((p) => ({ ...p })) : [{ presentacion: '', precio: null, disponible: true }];
-  ed = { g, ps, sig: ps.length };
+  ed = { g, ps, sig: ps.length, fotos: {} };
+  const varios = ps.length > 1 || ps.some((p) => p.presentacion);
   const cats = [...new Set(grupos.flatMap((x) => x.ps.map((p) => p.categoria_oficial)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   dlg().innerHTML = `<form method="dialog" id="formProducto" novalidate><h2>${g ? 'Editar producto' : 'Agregar producto'}</h2>
     <label for="edNombre">Nombre</label><input id="edNombre" maxlength="160" value="${escapar(g?.nombre)}">
     <label for="edCat">Categoría</label><input id="edCat" list="cats" maxlength="80" value="${escapar(ps[0].categoria_oficial)}"><datalist id="cats">${cats.map((c) => `<option value="${escapar(c)}">`).join('')}</datalist>
+    <div id="edGeneral"${varios ? '' : ' hidden'}><p class="rotulo-foto">Foto general, para todos los sabores</p>${cuadroFoto('g', g ? fotoGeneral(g) : null)}</div>
     <div id="renglones">${ps.map(renglon).join('')}</div>
     <button type="button" class="texto" data-otro>Agregar otro sabor</button>
     <div class="mensaje" role="alert"></div>
@@ -52,7 +54,7 @@ async function guardarProducto() {
   if (!nombre) return errorEn('Escribe el nombre del producto.');
   const filas = [...dlg().querySelectorAll('.renglon')].map((d) => {
     const v = (c) => d.querySelector(`[data-c=${c}]`);
-    return { id: ed.ps[d.dataset.i]?.id, antes: ed.ps[d.dataset.i], presentacion: v('presentacion').value.trim() || null, precio: leerPrecio(v('precio').value), disponible: v('disponible').checked };
+    return { i: d.dataset.i, id: ed.ps[d.dataset.i]?.id, antes: ed.ps[d.dataset.i], presentacion: v('presentacion').value.trim() || null, precio: leerPrecio(v('precio').value), disponible: v('disponible').checked };
   });
   if (!filas.length) return borrarTodo();
   if (filas.some((f) => f.precio === null)) return errorEn('Revisa el precio. Escríbelo así: 18600 o 18.600.');
@@ -78,7 +80,13 @@ async function guardarProducto() {
   const quedan = new Set(filas.map((f) => f.id)), borrar = g ? g.ps.filter((p) => !quedan.has(p.id)) : [];
   if (borrar.length && !(await preguntar(borrar.length === 1 ? '¿Borrar este sabor?' : `¿Borrar ${borrar.length} sabores?`, `${borrar.map((p) => p.presentacion || g.nombre).join(', ')}. No se puede recuperar. Si solo se acabó, mejor márcalo agotado.`, [['si', 'Sí, borrar', 'no']]))) return;
 
+  const viejas = [...borrar.map((p) => p.foto), ...borrar.map((p) => p.foto_general)];
   await conGuardado(async () => {
+    const rutas = {};
+    for (const [k, b] of Object.entries(ed.fotos)) {
+      if (k !== 'g' && !filas.some((f) => f.i === k)) continue;
+      viejas.push(rutas[k] = b ? await subirFoto(b) : null, k === 'g' ? g && fotoGeneral(g) : ed.ps[k]?.foto);
+    }
     const catAntes = ed.ps[0].categoria_oficial || null;
     for (const f of filas) {
       const d = {};
@@ -86,17 +94,19 @@ async function guardarProducto() {
       if (!f.id || cat !== catAntes) d.categoria_oficial = cat;
       for (const c of ['presentacion', 'disponible']) if (!f.id || f[c] !== (f.antes[c] || (c === 'disponible' ? false : null))) d[c] = f[c];
       if (!f.id || f.precio !== Number(f.antes.precio)) d.precio = f.precio;
+      if (f.i in rutas) d.foto = rutas[f.i];
       if (!f.id) revisar(await cliente.from('productos').insert({ ...d, nombre: cambiaNombre ? nombre : g.clave, agente_id: agente.id }).select('id'), 1);
       else if (Object.keys(d).length) revisar(await cliente.from('productos').update(d).eq('id', f.id).select('id'), 1);
     }
     if (borrar.length) revisar(await cliente.from('productos').delete().in('id', borrar.map((p) => p.id)).select('id'), borrar.length);
-  }, cargarProductos, 'Producto guardado.');
+    if ('g' in rutas && !$('#edGeneral').hidden) { const { error } = await cliente.from('productos').update({ foto_general: rutas.g }).eq('agente_id', agente.id).eq('nombre', cambiaNombre ? nombre : g.clave); if (error) throw error; }
+  }, async () => { await cargarProductos(); await limpiarFotos(viejas); }, 'Producto guardado.');
 }
 async function borrarTodo() {
   const { g } = ed;
   if (!g) return errorEn('Agrega al menos un precio.');
   if (!(await preguntar('¿Borrar este producto?', `Se borra «${g.nombre}»${g.ps.length > 1 ? ` con sus ${g.ps.length} sabores` : ''}. No se puede recuperar. Si solo se acabó, mejor márcalo agotado.`, [['si', 'Sí, borrar', 'no']]))) return;
-  await conGuardado(async () => revisar(await cliente.from('productos').delete().in('id', g.ps.map((p) => p.id)).select('id'), g.ps.length), cargarProductos, 'Producto borrado.');
+  await conGuardado(async () => revisar(await cliente.from('productos').delete().in('id', g.ps.map((p) => p.id)).select('id'), g.ps.length), async () => { await cargarProductos(); await limpiarFotos(g.ps.flatMap((p) => [p.foto, p.foto_general])); }, 'Producto borrado.');
 }
 
 async function conGuardado(tarea, recargar, bien) {
@@ -123,7 +133,7 @@ document.addEventListener('click', async (ev) => {
   else if ('cerrar' in d) dlg().close();
   else if ('otro' in d) {
     const i = ed.sig++, ult = dlg().querySelector('.renglon:last-child [data-c=precio]');
-    $('#renglones').insertAdjacentHTML('beforeend', renglon({ presentacion: '', precio: leerPrecio(ult?.value), disponible: true }, i));
+    $('#renglones').insertAdjacentHTML('beforeend', renglon({ presentacion: '', precio: leerPrecio(ult?.value), disponible: true }, i)); $('#edGeneral').hidden = false;
     $('#sab' + i).focus();
   }
   else if ('quitar' in d) b.closest('.renglon').remove();

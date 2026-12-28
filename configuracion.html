@@ -49,10 +49,12 @@
   <div class="tarjeta" data-seccion="productos">
     <div id="guiaProductos"></div>
     <h2>Catálogo</h2>
-    <p style="font-size:14px">Sube un CSV con estas columnas en la primera fila: <b>nombre,precio,categoria,presentacion,disponible</b>. Disponible: <b>si</b> o <b>no</b>.</p>
-    <input type="file" id="archivoCatalogo" accept=".csv">
-    <button type="button" id="botonSubirCatalogo">Subir catálogo</button>
-    <div id="mensajeCatalogo" class="mensaje"></div>
+    <div class="botones" style="margin-top:10px"><a class="boton claro" href="planilla-productos.xlsx" download>Descargar planilla vacía</a><button type="button" class="claro" id="descargarProductos">Descargar mis productos</button></div>
+    <p class="sub" style="margin:12px 0">Llena la planilla vacía para agregar productos. Para cambiar precios, descarga los tuyos, edítalos en Excel y sube el mismo archivo. Quitar una fila no borra el producto. Antes de guardar te mostramos el resumen.</p>
+    <input type="file" id="archivoCatalogo" aria-label="Planilla de productos" accept=".xlsx,.xls,.csv,.txt">
+    <button type="button" id="botonSubirCatalogo">Subir planilla</button>
+    <div id="mensajeCatalogo" class="mensaje" role="status"></div>
+    <details class="guia"><summary>¿Tienes las fotos en tu computador o celular?</summary><p>Súbelas todas de una vez. Cada archivo debe llamarse igual que el producto, por ejemplo «Palomitas caramelo x12.jpg». Si es de un sabor, agrégalo al final: «Wafer x10 Fresa.jpg».</p><input type="file" id="variasFotos" aria-label="Varias fotos" accept="image/*" multiple></details>
     <h2 style="margin-top:22px">Productos cargados</h2>
     <p class="sub" id="cuentaProductos"></p>
     <label for="buscaProducto">Buscar producto o sabor</label>
@@ -112,6 +114,8 @@
 <script src="plan.js"></script>
 <script src="ignorados.js"></script>
 <script src="archivos.js"></script>
+<script src="planilla.js"></script>
+<script src="fotos.js"></script>
 <script>
 
   let usuario = null;
@@ -191,41 +195,6 @@
   }
   document.addEventListener('input', (e) => { if (['prompt', 'estilo'].includes(e.target.id) && agente) contarLetras(); });
 
-  function leerCsv(texto) {
-    const lineas = texto.split(/\r?\n/).filter(l => l.trim() !== '');
-    const cab = lineas[0].split(',').map(c => c.trim().toLowerCase());
-    return lineas.slice(1).map(linea => {
-      const c = linea.split(',').map(x => x.trim());
-      const f = Object.fromEntries(cab.map((k, i) => [k, c[i] ?? '']));
-      return {
-        agente_id: agente.id,
-        nombre: f.nombre,
-        precio: Number(f.precio),
-        categoria_oficial: f.categoria || null,
-        presentacion: f.presentacion || null,
-        disponible: (f.disponible || 'si').toLowerCase() !== 'no'
-      };
-    }).filter(p => p.nombre && !isNaN(p.precio));
-  }
-
-  document.getElementById('botonSubirCatalogo').addEventListener('click', async () => {
-    const archivo = document.getElementById('archivoCatalogo').files[0];
-    if (!archivo) return mostrar('mensajeCatalogo', 'Elige un archivo CSV primero.', 'error');
-    const filas = leerCsv(await archivo.text());
-    if (!filas.length) return mostrar('mensajeCatalogo', 'No encontré productos válidos. Revisa las columnas.', 'error');
-    const ya = new Set(grupos.flatMap((g) => g.ps).map(huella)), nuevas = [];
-    for (const f of filas) { const h = huella(f); if (!ya.has(h)) { ya.add(h); nuevas.push(f); } }
-    const saltadas = filas.length - nuevas.length;
-    const caben = Math.max(0, agente.tope_productos - totalProductos);
-    if (nuevas.length > caben) return mostrar('mensajeCatalogo', `Ese archivo trae ${nuevas.length.toLocaleString('es-CO')} productos nuevos y solo caben ${caben.toLocaleString('es-CO')} más. Tu plan permite ${agente.tope_productos.toLocaleString('es-CO')}, contando cada sabor. No se subió nada.`, 'error');
-    if (nuevas.length) {
-      const { error } = await cliente.from('productos').insert(nuevas);
-      if (error) { console.error(error); return mostrar('mensajeCatalogo', porTope(error, agente) || 'No se pudo subir el catálogo. Revisa el archivo e inténtalo otra vez.', 'error'); }
-    }
-    mostrar('mensajeCatalogo', `${nuevas.length} productos agregados.` + (saltadas ? ` ${saltadas} ya estaban y no se tocaron.` : ''), 'ok');
-    await cargarProductos();
-  });
-
   // Catálogo: un renglón por producto, con sus sabores debajo.
   let grupos = [], totalProductos = 0, visibles = 100, estadoProd = '';
   const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -234,7 +203,7 @@
     const filas = [];
     // La base entrega máximo 1.000 por consulta.
     for (;;) {
-      const { data, error } = await cliente.from('productos').select('id,nombre,presentacion,precio,disponible,categoria_oficial').eq('agente_id', agente.id).order('nombre').order('id').range(filas.length, filas.length + 999);
+      const { data, error } = await cliente.from('productos').select('id,nombre,presentacion,precio,disponible,categoria_oficial,foto,foto_general').eq('agente_id', agente.id).order('nombre').order('id').range(filas.length, filas.length + 999);
       if (error) { console.error(error); document.getElementById('listaProductos').innerHTML = '<p class="error">No se pudo cargar el catálogo. Recarga la página.</p>'; return; }
       filas.push(...data);
       if (data.length < 1000) break;
@@ -265,11 +234,11 @@
     const palabras = sinTildes(document.getElementById('buscaProducto').value).split(/\s+/).filter(Boolean);
     const cat = document.getElementById('catProductos').value, orden = document.getElementById('ordenProductos').value;
     const base = grupos.filter((g) => palabras.every((w) => g.texto.includes(w)) && (!cat || g.cats.has(cat)));
-    const cumple = { '': () => true, si: (g) => g.ps.some((p) => p.disponible), no: (g) => g.ps.some((p) => !p.disponible) };
+    const cumple = { '': () => true, si: (g) => g.ps.some((p) => p.disponible), no: (g) => g.ps.some((p) => !p.disponible), foto: sinFoto };
     const hay = base.filter(cumple[estadoProd]);
     const precio = (g) => Math.min(...g.ps.map((p) => Number(p.precio)));
     if (orden !== 'nombre') hay.sort((a, b) => (precio(a) - precio(b)) * (orden === 'menor' ? 1 : -1));
-    document.getElementById('estadoProductos').innerHTML = grupos.length ? fichas('prod', estadoProd, [['', 'Todos', base.length], ['si', 'Disponibles', base.filter(cumple.si).length], ['no', 'Agotados', base.filter(cumple.no).length]], 'Estado del producto') : '';
+    document.getElementById('estadoProductos').innerHTML = grupos.length ? fichas('prod', estadoProd, [['', 'Todos', base.length], ['si', 'Disponibles', base.filter(cumple.si).length], ['no', 'Agotados', base.filter(cumple.no).length], ['foto', 'Sin foto', base.filter(sinFoto).length]], 'Estado del producto') : '';
     document.getElementById('cuentaProductos').textContent = !grupos.length ? '' : palabras.length || cat || estadoProd
       ? `${hay.length.toLocaleString('es-CO')} de ${grupos.length.toLocaleString('es-CO')} productos`
       : `${grupos.length.toLocaleString('es-CO')} productos. Contando cada sabor, son ${conTope(totalProductos, agente.tope_productos)}.`;
@@ -279,7 +248,7 @@
       const boton = (p, texto) => `<button type="button" class="sabor${p.disponible ? '' : ' agotado'}" data-cambiar="${p.id}" aria-label="${escapar(texto)}, ${p.disponible ? 'disponible. Marcar agotado' : 'agotado. Marcar disponible'}">${escapar(texto)}${varios ? ' ' + pesos(p.precio) : ''}${p.disponible ? '' : ' (agotado)'}</button>`;
       const sabores = conSabor ? g.ps.map((p) => boton(p, p.presentacion || 'Sin sabor')).join('') : g.ps.map((p) => `<button type="button" class="sabor${p.disponible ? '' : ' agotado'}" data-cambiar="${p.id}">${p.disponible ? 'Disponible' : 'Agotado'}</button>`).join('');
       const repetido = !conSabor && g.ps.length > 1 ? `<span class="fuerte ocre">Está ${g.ps.length} veces</span>` : '';
-      return `<div class="prod"><div class="linea1"><span>${escapar(g.nombre)}</span><span class="precio">${varios ? 'Desde ' : ''}${pesos(precios[0])}</span></div><div class="sabores">${sabores}<button type="button" class="texto lapiz" data-editar="${g.ps[0].id}" aria-label="Editar ${escapar(g.nombre)}">Editar</button></div>${repetido}</div>`;
+      return `<div class="prod con-mini">${miniatura(fotoDeGrupo(g))}<div class="cuerpo"><div class="linea1"><span>${escapar(g.nombre)}</span><span class="precio">${varios ? 'Desde ' : ''}${pesos(precios[0])}</span></div><div class="sabores">${sabores}<button type="button" class="texto lapiz" data-editar="${g.ps[0].id}" aria-label="Editar ${escapar(g.nombre)}">Editar</button></div>${repetido}</div></div>`;
     }).join('') || `<p class="sub">${grupos.length ? 'Ningún producto coincide con esos filtros.' : 'Ninguno todavía.'}</p>`;
     document.getElementById('masProductos').hidden = hay.length <= visibles;
   }

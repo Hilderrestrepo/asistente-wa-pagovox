@@ -1,0 +1,69 @@
+// Fotos de los productos: una por sabor y una general.
+const fotoUrl = (ruta) => `${cliente.supabaseUrl || SUPABASE_URL}/storage/v1/object/public/productos/${ruta}`;
+const fotoGeneral = (g) => g.ps.find((p) => p.foto_general)?.foto_general || null;
+const fotoDeGrupo = (g) => fotoGeneral(g) || g.ps.find((p) => p.foto)?.foto || null;
+const sinFoto = (g) => !fotoGeneral(g) && g.ps.some((p) => !p.foto);
+const miniatura = (ruta, alt = '') => ruta ? `<img class="mini" src="${escapar(fotoUrl(ruta))}" alt="${escapar(alt)}" loading="lazy">` : '<span class="mini vacia" aria-hidden="true"></span>';
+// Cuadro para poner, cambiar o quitar una foto dentro de la ventana de editar. k: número del renglón, o «g» para la general.
+const cuadroFoto = (k, ruta) => `<div class="cuadro-foto" data-foto-de="${k}">${miniatura(ruta)}<span><label class="texto" tabindex="0">${ruta ? 'Cambiar foto' : 'Poner foto'}<input type="file" accept="image/*" data-elegirfoto="${k}" hidden></label>${ruta ? `<button type="button" class="texto rojo" data-quitarfoto="${k}">Quitar foto</button>` : ''}</span></div>`;
+
+// La deja en JPG y liviana, para que WhatsApp la reciba siempre.
+async function achicarFoto(f) {
+  let b; try { b = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch { throw new Error('foto_formato'); }
+  const x = Math.min(1, 1000 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(b.width * x)); c.height = Math.max(1, Math.round(b.height * x));
+  const t = c.getContext('2d'); t.fillStyle = '#fff'; t.fillRect(0, 0, c.width, c.height); t.drawImage(b, 0, 0, c.width, c.height); b.close();
+  return await new Promise((ok, mal) => c.toBlob((r) => r ? ok(r) : mal(new Error('foto_formato')), 'image/jpeg', 0.85));
+}
+async function subirFoto(blob) {
+  const ruta = `${agente.id}/${crypto.randomUUID()}.jpg`, { error } = await cliente.storage.from('productos').upload(ruta, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+  if (error) throw error;
+  return ruta;
+}
+// Borra las que ya no usa nadie. Se llama después de recargar la lista.
+async function limpiarFotos(rutas) {
+  const usan = new Set(grupos.flatMap((g) => g.ps.flatMap((p) => [p.foto, p.foto_general]))), xs = [...new Set(rutas)].filter((r) => r && !usan.has(r));
+  if (!xs.length) return;
+  const { error } = await cliente.storage.from('productos').remove(xs); if (error) console.error(error);
+}
+document.addEventListener('change', async (e) => {
+  const k = e.target.dataset?.elegirfoto; if (k === undefined) return;
+  const f = e.target.files[0]; if (!f) return;
+  const c = e.target.closest('.cuadro-foto'); errorEn('');
+  try {
+    const b = await achicarFoto(f); ed.fotos[k] = b;
+    c.outerHTML = cuadroFoto(k, null).replace('Poner foto', 'Cambiar foto');
+    const n = dlg().querySelector(`[data-foto-de="${k}"]`); n.querySelector('.mini').outerHTML = `<img class="mini" src="${URL.createObjectURL(b)}" alt="">`;
+    n.querySelector('span:last-child').insertAdjacentHTML('beforeend', `<button type="button" class="texto rojo" data-quitarfoto="${k}">Quitar foto</button>`);
+  } catch (x) { console.error(x); errorEn('Esa foto no se pudo abrir. Usa una JPG o PNG.'); }
+});
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.cuadro-foto label')) { e.preventDefault(); e.target.querySelector('input').click(); } });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-quitarfoto]'); if (!b) return;
+  const k = b.dataset.quitarfoto; ed.fotos[k] = null; b.closest('.cuadro-foto').outerHTML = cuadroFoto(k, null);
+});
+
+// Varias fotos a la vez: el nombre del archivo dice de qué producto son.
+async function subirVarias(files) {
+  const porNombre = new Map(); // huella → { ids, general, rotulo }
+  for (const g of grupos) {
+    const sabores = g.ps.some((p) => p.presentacion);
+    for (const t of [g.clave, g.nombre]) {
+      const k = soloNombre(t); if (!porNombre.has(k)) porNombre.set(k, { ids: g.ps.map((p) => p.id), general: sabores, rotulo: g.nombre });
+      if (sabores) for (const p of g.ps) if (p.presentacion) porNombre.set(soloNombre(`${t} ${p.presentacion}`), { ids: [p.id], general: false, rotulo: `${g.nombre} ${p.presentacion}` });
+    }
+  }
+  const van = [], sobran = []; for (const f of files) { const x = porNombre.get(soloNombre(f.name.replace(/\.[^.]+$/, ''))); if (x) van.push({ f, ...x }); else sobran.push(f.name); }
+  const viejas = [], malas = []; let n = 0; guardandoPlanilla = true;
+  for (const x of van) {
+    mostrar('mensajeCatalogo', `Subiendo fotos: ${n} de ${van.length}. No cierres esta página.`, '');
+    try {
+      const campo = x.general ? 'foto_general' : 'foto', ruta = await subirFoto(await achicarFoto(x.f));
+      const r = await cliente.from('productos').update({ [campo]: ruta }).in('id', x.ids).select('id'); if (r.error) throw r.error;
+      viejas.push(...grupos.flatMap((g) => g.ps).filter((p) => x.ids.includes(p.id)).map((p) => p[campo])); n++;
+    } catch (e) { console.error(e); malas.push(`${x.f.name}: ${e.message === 'foto_formato' ? 'no se pudo abrir' : 'no se pudo subir'}`); }
+  }
+  guardandoPlanilla = false; mostrar('mensajeCatalogo', '', ''); await cargarProductos(); await limpiarFotos(viejas);
+  dialogoBot(`<h2>${n ? 'Listo' : 'No se subió ninguna'}</h2><p style="margin:10px 0">${cuantos(n, 'foto guardada', 'fotos guardadas')}.</p>${malas.length ? `<p class="rojo"><b>No se pudieron subir</b></p>${listaCorta(malas)}` : ''}${sobran.length ? `<p><b>${cuantos(sobran.length, 'foto no coincide', 'fotos no coinciden')} con ningún producto</b></p>${listaCorta(sobran)}<p class="sub">Ponle a cada archivo el mismo nombre del producto. Si es de un sabor, agrégalo al final: «Wafer x10 Fresa».</p>` : ''}<div class="botones"><button type="button" data-bot="cerrar">Cerrar</button></div>`);
+}
+document.addEventListener('change', async (e) => { if (e.target.id !== 'variasFotos' || !e.target.files.length) return; const fs = [...e.target.files]; e.target.disabled = true; await subirVarias(fs); e.target.value = ''; e.target.disabled = false; });
