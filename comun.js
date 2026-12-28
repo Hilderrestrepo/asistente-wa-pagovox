@@ -102,17 +102,18 @@ async function abrirSesion() {
 let BOT = null, alCambiarBot = () => {};
 const botApagado = (a) => a?.modo_bot === 'apagado';
 const vuelveBot = (a) => !a.apagado_hasta ? 'Queda así hasta que tú lo prendas.' : new Date(a.apagado_hasta) <= new Date() ? 'Vuelve en un momento.' : `Vuelve solo ${dia(a.apagado_hasta) === dia(Date.now() + 864e5) ? 'mañana, ' + horaDe(a.apagado_hasta) : cuando(a.apagado_hasta)}`;
+const sinCuenta = () => typeof cuentaInactiva === 'function' && cuentaInactiva(); // terminó la prueba o no ha pagado
 const aQuien = (modo) => modo === 'prueba' ? 'solo a los números de prueba' : 'a todos los que te escriban';
 function pintarBot(a) {
   BOT = a;
   const z = $('#estadoBot'); if (!z) return;
-  const clave = [a.modo_bot, a.apagado_hasta, a.phone_number_id, botApagado(a) && vuelveBot(a)].join(); if (z.dataset.clave === clave) return; z.dataset.clave = clave;
+  const clave = [a.modo_bot, a.apagado_hasta, a.phone_number_id, botApagado(a) && vuelveBot(a), sinCuenta()].join(); if (z.dataset.clave === clave) return; z.dataset.clave = clave;
   z.hidden = !a.phone_number_id; // sin WhatsApp conectado no hay nada que apagar
-  z.className = botApagado(a) ? 'apagado' : '';
-  z.innerHTML = botApagado(a) ? `<b>El bot está apagado</b><small>${vuelveBot(a)}</small><button type="button" data-bot="prender">Prender bot</button>`
+  z.className = botApagado(a) || sinCuenta() ? 'apagado' : '';
+  z.innerHTML = sinCuenta() ? '<b>El bot está en pausa</b><small>No les contesta a tus clientes.</small><a href="configuracion.html#plan">Ver mi plan</a>' : botApagado(a) ? `<b>El bot está apagado</b><small>${vuelveBot(a)}</small><button type="button" data-bot="prender">Prender bot</button>`
     : '<b>Bot encendido</b><button type="button" data-bot="apagar">Apagar</button>';
 }
-const tarjetaBot = (a) => !a.phone_number_id ? '' : botApagado(a)
+const tarjetaBot = (a) => !a.phone_number_id || sinCuenta() ? '' : botApagado(a)
   ? `<section class="tarjeta bot-inicio apagado"><div><h2>El bot está apagado</h2><p>No le contesta a nadie ni hace seguimiento. Los mensajes siguen llegando a Chats para que respondas tú. ${vuelveBot(a)}</p></div><button type="button" data-bot="prender">Prender bot</button></section>`
   : `<section class="tarjeta bot-inicio"><div><h2>Bot encendido</h2><p class="sub">Le responde ${aQuien(a.modo_bot)}.</p></div><button type="button" class="no" data-bot="apagar">Apagar bot</button></section>`;
 function dialogoBot(html) {

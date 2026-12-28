@@ -11,16 +11,45 @@ const baseUso = () => U.tarjeta || !U.cobra ? U.limite : Math.min(U.limite, GRAT
 const deudaDe = (cs) => (cs || []).find((c) => !c.pagado_en);
 const costoPl = (tipo) => aPesos(tipo === 'MARKETING' ? U.precios.meta_marketing_usd : U.precios.meta_utilidad_usd);
 
+// ---------- Prueba gratis y vencimiento ----------
+const fechaDe = (f) => new Date(f).toLocaleDateString('es-CO', { timeZone: ZONA, day: 'numeric', month: 'long' });
+const graciaDe = (c) => new Date(new Date(c.pagado_hasta).getTime() + 2 * 864e5);
+const cuentaInactiva = () => U?.cuenta?.estado === 'inactivo';
+const enPrueba = () => !!U?.cuenta && U.cobra && !U.cuenta.pagado_hasta;
+const botonPlan = (t) => U.cuenta.pidio_plan ? `<p class="nota"><b>Ya recibimos tu solicitud</b>, ${cuando(U.cuenta.pidio_plan)} Te escribimos para activar tu plan.</p>` : `<button type="button" data-pedirplan>${t}</button><p class="mensaje error" role="alert"></p>`;
+function tarjetaCuenta() {
+  const c = U?.cuenta; if (!c || c.estado === 'siempre') return '';
+  const caja = (clase, titulo, texto, mas = '') => `<section class="tarjeta cuenta ${clase}"><h2>${titulo}</h2><p>${texto}</p>${mas}</section>`;
+  const guardado = 'Todo lo que cargaste sigue guardado y puedes atender desde tu WhatsApp.';
+  if (c.estado === 'prueba') {
+    if (!c.desde) return caja('', 'Tu prueba gratis: 8 días o 100 mensajes', U.conectado ? `Los días todavía no corren. Empiezan cuando pongas el bot a <a href="configuracion.html#conexion">atender a todos</a>. Llevas ${enMiles(c.usados)} de ${enMiles(c.tope)} mensajes.` : 'Todavía no ha empezado. Prepara tu asistente con calma: carga lo que vendes, pruébalo y después conecta tu WhatsApp.');
+    const dias = Math.max(1, Math.ceil((new Date(c.hasta) - Date.now()) / 864e5)), faltan = Math.max(0, c.tope - c.usados), poco = dias <= 2 || faltan <= 20;
+    return caja(poco ? 'cerca' : '', 'Tu prueba gratis', `Te ${dias === 1 ? 'queda <b>1 día</b>' : `quedan <b>${dias} días</b>`} y <b>${enMiles(faltan)} mensajes</b>. Va hasta el ${fechaDe(c.hasta)}.`, barraDe(c.usados, c.tope, 'Mensajes de tu prueba', false) + botonPlan('Quiero mi plan'));
+  }
+  if (c.estado === 'activo') return caja('', 'Tu plan está activo', `Va hasta el ${fechaDe(c.pagado_hasta)}.`);
+  if (c.estado === 'por_vencer') return caja('cerca', 'Tu plan está por vencer', `Va hasta el ${fechaDe(c.pagado_hasta)}. Renuévalo para que el bot no se detenga.`, botonPlan('Renovar mi plan'));
+  if (c.estado === 'vencido') return caja('lleno', 'Tu plan se venció', `El bot sigue contestando hasta el ${fechaDe(graciaDe(c))}. Renuévalo antes para que no se detenga.`, botonPlan('Renovar mi plan'));
+  return c.pagado_hasta || c.desactivado ? caja('lleno', 'El bot está en pausa', `Ya no les contesta a tus clientes. ${guardado}`, botonPlan('Renovar mi plan')) : caja('lleno', 'Terminó tu prueba gratis', `El bot ya no les contesta a tus clientes. ${guardado}`, botonPlan('Quiero mi plan'));
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pedirplan]'); if (!b) return;
+  b.disabled = true;
+  const { error } = await cliente.rpc('pedir_plan');
+  if (error) { console.error(error); b.disabled = false; b.nextElementSibling.textContent = 'No se pudo enviar. Revisa tu internet e inténtalo otra vez.'; return; }
+  avisar('Listo, recibimos tu solicitud.'); await cargarUso();
+});
+
 async function cargarUso() {
   const { data, error } = await cliente.rpc('mi_uso');
-  usoMal = !!error || !data; if (usoMal) { console.error(error); return pintarPlan(); }
+  usoMal = !!error || !data; if (usoMal) { console.error(error); if (typeof revisarPreparacion === 'function') revisarPreparacion(); return pintarPlan(); }
   const cambio = JSON.stringify(data) !== JSON.stringify(U); U = data;
   if (U.admin && !$('[data-sec=negocios]')) {
     $('#secciones .grupo:last-of-type')?.insertAdjacentHTML('afterend', '<div class="grupo"><h2>Administrar</h2><a href="configuracion.html#negocios" data-sec="negocios">Negocios<span></span></a></div>');
     if (location.hash === '#negocios') marcarMenu('negocios');
   }
   if (!cambio) return;
-  pintarPlan();
+  pintarPlan(); if (BOT) pintarBot(BOT);
+  if (typeof revisarPreparacion === 'function') revisarPreparacion();
   if (typeof E !== 'undefined' && E.agente && ['inicio', 'chats'].includes(E.sec) && !E.ocupado && !ventana.open) pintar();
 }
 function barraDe(n, total, titulo, avisa = true) {
@@ -30,6 +59,7 @@ function barraDe(n, total, titulo, avisa = true) {
 const barraPlan = () => `<p class="cuenta-uso"><b>${enMiles(Math.min(U.enviados, U.limite))}</b> de ${enMiles(U.limite)}</p>${barraDe(U.enviados, U.limite, 'Mensajes de tu plan', U.cobra)}`;
 function estadoUso() {
   const base = baseUso(), quedan = base - U.enviados;
+  if (cuentaInactiva()) return '<b class="rojo">El bot está en pausa.</b> Renueva tu plan para que siga.';
   if (U.parado) return `<b class="rojo">El bot ya no contesta.</b> ${U.tarjeta ? 'Agrega un paquete para que siga' : 'Pon tu tarjeta en Meta para que siga'}, o atiende los chats desde tu WhatsApp, que es gratis. La cuenta vuelve a cero el ${primeroQueViene()}.`;
   if (!U.cobra) return quedan > 0 ? `Te quedan ${enMiles(quedan)}. La cuenta vuelve a cero el ${primeroQueViene()}.` : `Pasaste los ${enMiles(U.limite)}. Tu cuenta no tiene tope y el bot sigue contestando.`;
   if (quedan <= 0) return `<b class="ocre">Estás usando tu paquete.</b> Te quedan ${enMiles(U.saldo)} mensajes guardados.`;
@@ -42,7 +72,7 @@ function estadoMeta() {
 }
 const saldoUso = () => !U.cobra || !(U.saldo || U.compras.length) ? '' : `<p class="saldo-uso"><b>${enMiles(U.saldo)}</b> guardados en paquetes</p>`;
 // En Inicio.
-const tarjetaUso = () => !U ? '' : `<a class="tarjeta uso-inicio" href="configuracion.html#plan"><h2>Mensajes de ${mesDe(U.mes)}</h2>${barraPlan()}${saldoUso()}<p class="sub">${estadoUso()}</p><p class="sub">Gratis de Meta: ${enMiles(Math.min(U.enviados, GRATIS_META))} de ${enMiles(GRATIS_META)}</p></a>`;
+const tarjetaUso = () => !U || enPrueba() ? '' : `<a class="tarjeta uso-inicio" href="configuracion.html#plan"><h2>Mensajes de ${mesDe(U.mes)}</h2>${barraPlan()}${saldoUso()}<p class="sub">${estadoUso()}</p><p class="sub">Gratis de Meta: ${enMiles(Math.min(U.enviados, GRATIS_META))} de ${enMiles(GRATIS_META)}</p></a>`;
 // En el chat, junto al botón de enviar.
 const notaEnvio = () => !U ? '' : U.cobra && (U.parado || U.enviados >= baseUso() - 50)
   ? `<p class="nota-envio"><b class="ocre">${U.enviados >= U.limite && U.saldo ? `Este mensaje gasta 1 de tu paquete. Te quedan ${enMiles(U.saldo)}.` : `Ya van ${enMiles(U.enviados)} mensajes este mes.`}</b> Contéstale desde tu WhatsApp: es gratis y no cuenta.</p>`
@@ -67,11 +97,12 @@ function zonaPlantillas() {
     <p class="sub">El valor es aproximado: depende del dólar y Meta solo cobra las que entrega. La cuenta exacta está en Meta.</p>`;
 }
 function zonaPaquetes() {
+  if (enPrueba()) return '<p>Los paquetes sirven cuando ya tienes tu plan. Se guardan de un mes a otro.</p>';
   if (!U.cobra) return '<p>Tu cuenta no tiene tope: el bot no se detiene y no necesitas paquetes.</p>';
   const debe = deudaDe(U.compras), fecha = (f) => new Date(f).toLocaleDateString('es-CO', { timeZone: ZONA, day: 'numeric', month: 'long' });
   return `<p>Cuando se acaba tu plan, el bot sigue con tus paquetes. <b>Lo que no uses pasa al mes siguiente</b> mientras tengas tu plan activo.</p>${saldoUso()}
     ${debe ? `<p class="nota"><b>Debes ${pesos(debe.precio)}</b> del paquete de ${enMiles(debe.mensajes)} que pediste el ${fecha(debe.pedido_en)}. Se suma a tu próximo pago. Cuando lo pagues puedes pedir otro.</p>`
-    : !U.tarjeta ? '<p class="nota"><b>Primero pon tu tarjeta en Meta.</b> Sin ella, Meta no entrega más de 1.000 mensajes al mes. Lo haces aquí abajo.</p>'
+    : cuentaInactiva() || U.cuenta?.estado === 'vencido' ? '<p class="nota">Primero renueva tu plan.</p>' : !U.tarjeta ? '<p class="nota"><b>Primero pon tu tarjeta en Meta.</b> Sin ella, Meta no entrega más de 1.000 mensajes al mes. Lo haces aquí abajo.</p>'
     : `<div class="paquetes">${U.paquetes.map((p) => `<button type="button" data-paquete="${p.mensajes}"><b>${enMiles(p.mensajes)}</b><span>mensajes</span><strong>${pesos(p.precio)}</strong></button>`).join('')}</div><p class="sub">Queda activo de una vez y lo pagas con tu próximo cobro.</p>`}
     ${U.compras.length ? `<details class="guia"><summary>Mis paquetes</summary>${U.compras.map((c) => `<div class="prod"><b>${enMiles(c.mensajes)} mensajes, ${pesos(c.precio)}</b><p class="sub">${fecha(c.pedido_en)}, <span class="${c.pagado_en ? 'verde' : 'ocre'}">${c.pagado_en ? 'pagado' : 'por pagar'}</span></p></div>`).join('')}</details>` : ''}`;
 }
@@ -79,9 +110,9 @@ function pintarPlan() {
   const z = $('#zonaPlan'); if (!z) return;
   if (!U) { z.innerHTML = `<div class="tarjeta"><p class="${usoMal ? 'error' : 'sub'}">${usoMal ? 'No se pudo cargar tu plan. Revisa tu internet y recarga la página.' : 'Cargando…'}</p></div>`; return; }
   const base = baseUso();
-  z.innerHTML = `<div class="tarjeta"><h2>Tu plan de ${enMiles(U.limite)}, en ${mesDe(U.mes)}</h2>${barraPlan()}<p>${estadoUso()}</p>
+  z.innerHTML = tarjetaCuenta() + `<div class="tarjeta"><h2>${enPrueba() ? `Tus mensajes de ${mesDe(U.mes)}` : `Tu plan de ${enMiles(U.limite)}, en ${mesDe(U.mes)}`}</h2>${enPrueba() ? '' : `${barraPlan()}<p>${estadoUso()}</p>`}
       <table class="tabla-uso"><tbody><tr><th scope="row">Respuestas del bot</th><td class="der">${enMiles(U.bot)}</td></tr><tr><th scope="row">Escritos por ti desde este panel</th><td class="der">${enMiles(U.panel)}</td></tr><tr><th scope="row">Escritos por ti desde tu WhatsApp</th><td class="der">Gratis</td></tr>${U.de_paquete ? `<tr><th scope="row">De estos, salieron de tu paquete</th><td class="der">${enMiles(U.de_paquete)}</td></tr>` : ''}</tbody></table>
-      <p class="sub">Los mensajes que te mandan los clientes no cuentan. Te avisamos cuando lleves ${enMiles(base * 0.8)} y ${enMiles(base - 50)}.</p></div>
+      <p class="sub">Los mensajes que te mandan los clientes no cuentan.${enPrueba() ? '' : ` Te avisamos cuando lleves ${enMiles(base * 0.8)} y ${enMiles(base - 50)}.`}</p></div>
     <div class="tarjeta" id="paquetesPlan"><h2>Paquetes de mensajes</h2>${zonaPaquetes()}</div>
     <div class="tarjeta"><h2>Gratis de Meta</h2><p class="cuenta-uso"><b>${enMiles(Math.min(U.enviados, GRATIS_META))}</b> de ${enMiles(GRATIS_META)}</p>${barraDe(U.enviados, GRATIS_META, 'Mensajes gratis de Meta', U.cobra)}<p>${estadoMeta()}</p><p class="sub">Es aparte de tu plan: tu plan nos lo pagas a nosotros, y esto lo cobra Meta.</p></div>
     <div class="tarjeta" id="tarjetaMeta"><h2>Tarjeta en Meta</h2><div id="zonaTarjeta">${zonaTarjeta()}</div><div id="mensajeTarjeta" class="mensaje" role="status"></div></div>
@@ -111,7 +142,7 @@ document.addEventListener('change', async (e) => {
   await cargarUso(); if (e.target.isConnected) e.target.disabled = false;
   mostrar('mensajeTarjeta', si ? 'Guardado. Ya puedes agregar paquetes.' : 'Guardado.', 'ok');
 });
-const NO_PAQUETE = { debe_paquete: 'Tienes un paquete por pagar. Cuando lo pagues puedes pedir otro.', falta_tarjeta: 'Primero pon tu tarjeta en Meta.', cambio_precio: 'El precio cambió. Recarga la página.' };
+const NO_PAQUETE = { sin_plan: 'Primero activa o renueva tu plan.', debe_paquete: 'Tienes un paquete por pagar. Cuando lo pagues puedes pedir otro.', falta_tarjeta: 'Primero pon tu tarjeta en Meta.', cambio_precio: 'El precio cambió. Recarga la página.' };
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-paquete],[data-sipaquete]'); if (!b) return;
   const n = Number(b.dataset.paquete || b.dataset.sipaquete), p = U.paquetes.find((x) => x.mensajes === n);
@@ -125,29 +156,55 @@ document.addEventListener('click', async (e) => {
 // ---------- Negocios: solo la ve el administrador ----------
 const dolares = (n) => 'US$' + Number(n).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const leerDolares = (t) => { const s = t.replace(/[^\d.,]/g, ''); return /^(\d+([.,]\d{1,2})?|\d{1,3}([.,]\d{3})+([.,]\d{1,2})?)$/.test(s) ? Number(s.replace(/[.,](?=\d{3})/g, '').replace(',', '.')) : NaN; };
+// Los saldos se escriben a mano: ni Claude ni OpenAI dejan que el bot los consulte.
+const SALDOS = {
+  claude: { rpc: 'poner_saldo_ia', nombre: 'Claude', para: 'Paga las respuestas de todos los bots. Si se acaba, dejan de contestar.', url: 'https://platform.claude.com/settings/billing', poco: 2 },
+  openai: { rpc: 'poner_saldo_openai', nombre: 'OpenAI', para: 'Paga pasar los audios a texto. Si se acaba, el bot no entiende los audios.', url: 'https://platform.openai.com/settings/organization/billing/overview', poco: 0.5 },
+};
+function formaSaldo(k, valor, en, nota = '') {
+  const x = SALDOS[k];
+  return `<div class="saldo-ia"><h3>${x.nombre}</h3><p class="sub">${x.para}</p>${valor == null ? '' : `<p class="sumas" style="margin-top:8px"><span><b class="${valor <= x.poco ? 'rojo' : ''}">${dolares(valor)}</b> aproximado</span></p><p class="sub">${nota}Último cambio: ${cuando(en)}</p>`}
+    <form data-saldo="${k}"><label for="saldo_${k}">${valor == null ? 'Escribe el saldo que ves en' : 'Cuando recargues, escribe el saldo nuevo de'} ${x.nombre}, en dólares</label><input id="saldo_${k}" inputmode="decimal" autocomplete="off" placeholder="Ej.: 4,83"><div class="botones"><button type="submit">Guardar</button><a class="boton claro" href="${x.url}" target="_blank" rel="noopener">Ver mi saldo en ${x.nombre}</a></div><p id="mensajeSaldo_${k}" class="mensaje" role="status"></p></form></div>`;
+}
 function tarjetaSalud(s) {
-  if (!s) return '<div class="tarjeta"><p class="error">No se pudo cargar el saldo de Claude.</p></div>';
+  if (!s) return '<div class="tarjeta"><p class="error">No se pudieron cargar los saldos de la IA.</p></div>';
   const dias = Math.min(3, (Date.now() - new Date(s.desde || Date.now())) / 864e5), porDia = dias >= 1 ? s.gasto_3dias / dias : 0, quedan = porDia ? Math.floor(s.saldo / porDia) : 0;
-  return `<div class="tarjeta"><h2>Saldo de Claude</h2>
-    ${s.saldo === null ? '<p class="sub">Escribe el saldo que ves en Claude y te avisamos antes de que se acabe.</p>' : `<p class="sumas" style="margin-top:8px"><span><b class="${s.saldo <= 2 ? 'rojo' : ''}">${dolares(s.saldo)}</b> aproximado</span></p><p class="sub">${porDia ? (quedan > 60 ? 'Alcanza para más de 2 meses' : quedan < 1 ? 'Alcanza para menos de un día' : `Alcanza para unos ${quedan} día${quedan === 1 ? '' : 's'}`) + ' al ritmo actual. ' : ''}Cuando recargues, escribe el nuevo. Último cambio: ${cuando(s.puesto_en)}</p>`}
-    <form id="formSaldo"><label for="saldoClaude">Saldo que ves en Claude, en dólares</label><input id="saldoClaude" inputmode="decimal" autocomplete="off" placeholder="Ej.: 4,83"><div class="botones"><button type="submit">Guardar saldo</button><a class="boton claro" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener">Ver mi saldo en Claude</a></div><p id="mensajeSaldo" class="mensaje" role="status"></p></form></div>
+  const ritmo = !porDia ? '' : (quedan > 60 ? 'Alcanza para más de 2 meses' : quedan < 1 ? 'Alcanza para menos de un día' : `Alcanza para unos ${quedan} día${quedan === 1 ? '' : 's'}`) + ' al ritmo actual. ';
+  return `<div class="tarjeta"><h2>Saldos de la IA</h2>${formaSaldo('claude', s.saldo, s.puesto_en, ritmo)}${formaSaldo('openai', s.openai, s.openai_en)}</div>
     <div class="tarjeta"><h2>Cómo va el bot</h2><p class="sub">Últimas 24 horas, todos los negocios.</p><table class="tabla-uso"><tbody>
       <tr><th scope="row">Se demora en contestar</th><td class="der">${s.respuestas ? `${Math.max(1, Math.round(s.medio / 1000))} segundos` : 'Sin datos'}</td></tr>
       <tr><th scope="row">Respuestas</th><td class="der">${enMiles(s.respuestas)}</td></tr>
       <tr><th scope="row">Veces que la IA estuvo ocupada<small>El bot insiste solo</small></th><td class="der">${enMiles(s.ocupada)}</td></tr>
       <tr><th scope="row">Clientes esperando ahora</th><td class="der${s.esperando ? ' ocre' : ''}">${enMiles(s.esperando)}</td></tr>
       <tr><th scope="row">Fallas</th><td class="der${s.fallas ? ' rojo' : ''}">${enMiles(s.fallas)}</td></tr></tbody></table>
-      <p class="sub">Si el saldo baja o el bot se pone lento, te suena el timbre en los celulares donde lo activaste.</p></div>`;
+      <p class="sub">Si un saldo baja o el bot se pone lento, te suena el timbre en los celulares donde lo activaste.</p></div>`;
 }
 document.addEventListener('submit', async (e) => {
-  if (e.target.id !== 'formSaldo') return;
+  const k = e.target.dataset?.saldo; if (!k) return;
   e.preventDefault();
-  const v = leerDolares($('#saldoClaude').value), b = e.target.querySelector('[type=submit]');
-  if (!(v >= 0 && v <= 100000)) return mostrar('mensajeSaldo', 'Escribe solo el valor, por ejemplo 4,83.', 'error');
+  const v = leerDolares($('#saldo_' + k).value), b = e.target.querySelector('[type=submit]'), m = 'mensajeSaldo_' + k;
+  if (!(v >= 0 && v <= 100000)) return mostrar(m, 'Escribe solo el valor, por ejemplo 4,83.', 'error');
   b.disabled = true;
-  const { error } = await cliente.rpc('poner_saldo_ia', { p_usd: v });
-  if (error) { console.error(error); b.disabled = false; return mostrar('mensajeSaldo', 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
-  avisar(`Saldo guardado: ${dolares(v)}.`); await cargarNegocios();
+  const { error } = await cliente.rpc(SALDOS[k].rpc, { p_usd: v });
+  if (error) { console.error(error); b.disabled = false; return mostrar(m, 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
+  avisar(`Saldo de ${SALDOS[k].nombre} guardado: ${dolares(v)}.`); await cargarNegocios();
+});
+// Estado de cada negocio: prueba, plan al día, vencido o inactivo.
+function estadoNegocio(n) {
+  const c = n.cuenta;
+  if (c.estado === 'siempre') return '<p class="estado-cuenta verde">Siempre activo</p>';
+  const va = `${enMiles(c.usados)} de ${enMiles(c.tope)} mensajes`, boton = (que, valor, texto, seguro, clase = '') => `<button type="button" class="${clase}" data-cuenta="${que}" data-valor="${valor}" data-negocio="${n.id}" data-pregunta="${seguro}">${texto}</button>`;
+  const t = c.desactivado ? ['rojo', 'Desactivado por ti'] : c.estado === 'prueba' ? c.desde ? ['ocre', `En prueba hasta el ${fechaDe(c.hasta)}, ${va}`] : ['', n.numero ? `Conectado, sin empezar los 8 días. Lleva ${va}` : 'Preparando su asistente']
+    : c.estado === 'activo' ? ['verde', `Activo hasta el ${fechaDe(c.pagado_hasta)}`] : c.estado === 'por_vencer' ? ['ocre', `Vence el ${fechaDe(c.pagado_hasta)}`] : c.estado === 'vencido' ? ['rojo', `Venció el ${fechaDe(c.pagado_hasta)}. El bot para el ${fechaDe(graciaDe(c))}`]
+    : ['rojo', c.pagado_hasta ? `Inactivo. Venció el ${fechaDe(c.pagado_hasta)}` : `Inactivo. Terminó la prueba, ${va}`];
+  return `<p class="estado-cuenta ${t[0]}">${t[1]}</p>${c.pidio_plan ? `<p class="nota"><b>Quiere su plan.</b> Lo pidió ${cuando(c.pidio_plan)}</p>` : ''}
+    <div class="botones">${boton('mes', 1, c.pagado_hasta ? 'Agregar 1 mes' : 'Activar 1 mes', '¿Ya te pagó? Sí, activar')}${c.pagado_hasta ? boton('dias', 3, 'Dar 3 días más', '¿Seguro? Sí, 3 días', 'claro') : c.desde || c.usados ? boton('prueba', 1, 'Dar otra prueba', '¿Seguro? 8 días y 100 mensajes', 'claro') : ''}${c.desactivado ? boton('desactivado', 'no', 'Volver a activar', '¿Seguro? Sí, activar', 'claro') : boton('desactivado', 'si', 'Desactivar', '¿Seguro? El bot se calla', 'claro rojo')}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cuenta]'); if (!b) return;
+  if (b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = b.dataset.pregunta; return; }
+  const { cuenta, valor, negocio } = b.dataset; b.disabled = true;
+  ajustarNegocio(negocio, cuenta, valor, { mes: 'Listo, tiene 1 mes más.', dias: 'Listo, tiene 3 días más.', prueba: 'Listo, tiene otra prueba.', desactivado: valor === 'si' ? 'Desactivado. El bot ya no contesta.' : 'Activado otra vez.' }[cuenta]);
 });
 async function cargarNegocios() {
   const z = $('#zonaNegocios'); if (!z) return;
@@ -161,7 +218,7 @@ async function cargarNegocios() {
   const escoge = (n, que, valor, xs) => `<select data-ajuste="${que}" data-negocio="${n.id}" aria-label="${que === 'plan' ? 'Plan' : 'Tope de productos'} de ${escapar(n.negocio)}">${[...new Set([...xs, valor])].sort((a, b) => a - b).map((v) => `<option value="${v}"${v === valor ? ' selected' : ''}>${enMiles(v)}</option>`).join('')}</select>`;
   z.innerHTML = tarjetaSalud(salud.data) + `<div class="tarjeta"><label for="mesNegocios" style="margin-top:0">Mes</label><select id="mesNegocios">${[...new Set([NEG.mes, ...NEG.meses])].sort().reverse().map((m) => `<option value="${m}"${m === NEG.mes ? ' selected' : ''}>${mesDe(m, { year: 'numeric' })}</option>`).join('')}</select>
       <div class="sumas" style="margin-top:16px"><p><b>${ns.length}</b> negocios</p><p><b>${enMiles(suma('enviados'))}</b> mensajes</p><p><b>${pesos(suma('ia_usd') * d)}</b> de IA</p><p><b class="${teDeben ? 'ocre' : ''}">${pesos(teDeben)}</b> te deben</p></div><p class="sub" style="margin-top:8px">El costo de la IA lo pagas tú. Incluye el chat de prueba y no incluye pasar audios a texto. Dólar a ${pesos(d)}. Se empezó a medir el 27 de diciembre de 2026.</p></div>
-    ${ns.map((n) => { const r = n.ia_respuestas + n.ia_pruebas, l = letras(n); return `<div class="tarjeta"><h2>${escapar(n.negocio)}</h2><p class="sub">${escapar(n.correo || 'Sin correo')}</p><p class="sub">${n.numero ? telBonito(n.numero) + ', ' : ''}${modo(n)}${n.cobra ? '' : '. Sin tope ni cobro'}</p>
+    ${ns.map((n) => { const r = n.ia_respuestas + n.ia_pruebas, l = letras(n); return `<div class="tarjeta"><h2>${escapar(n.negocio)}</h2><p class="sub">${escapar(n.correo || 'Sin correo')}</p><p class="sub">${n.numero ? telBonito(n.numero) + ', ' : ''}${modo(n)}${n.cobra ? '' : '. Sin tope ni cobro'}</p>${estadoNegocio(n)}
       ${n.compras.filter((c) => !c.pagado_en).map((c) => `<div class="nota deuda"><p><b>Te debe ${pesos(c.precio)}</b><br>Paquete de ${enMiles(c.mensajes)}, ${cuando(c.pedido_en)}</p><button type="button" data-pagado="${c.id}" data-negocio="${n.id}">Ya me pagó</button></div>`).join('')}
       <table class="tabla-uso"><tbody><tr><th scope="row">Plan</th><td class="der">${escoge(n, 'plan', n.limite, [1000, 2000])}</td></tr><tr><th scope="row">Mensajes<small>${enMiles(n.bot)} del bot, ${enMiles(n.panel)} del panel${n.de_paquete ? `, ${enMiles(n.de_paquete)} salieron de paquetes` : ''}</small></th><td class="der">${enMiles(n.enviados)}</td></tr>
       ${n.cobra ? `<tr><th scope="row">Guardados en paquetes</th><td class="der">${enMiles(n.saldo)}</td></tr><tr><th scope="row">Tarjeta en Meta</th><td class="der">${n.tarjeta ? 'Sí' : 'No'}</td></tr>` : ''}

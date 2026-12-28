@@ -1,9 +1,9 @@
 // Conexión del WhatsApp del negocio y a quién le responde el bot.
 const META_APP = '1486603156985445', META_CONFIG = '1527298999283207';
-let conexion = null, sdkListo = false, esperaMeta = null, regreso = REGRESO_META;
+let conexion = null, conexionLista = false, sdkListo = false, esperaMeta = null, regreso = REGRESO_META;
 // En el celular la ventana aparte de Facebook no siempre devuelve el permiso: se abre en la misma pantalla y vuelve sola.
 const VOLVER_A = location.origin + '/configuracion.html', PENDIENTE = 'conectar_wa';
-const enPantalla = esAndroid || esIphone || abiertaComoApp(), listoMeta = () => sdkListo || enPantalla;
+const enPantalla = esAndroid || esIphone || abiertaComoApp(), listoMeta = () => (sdkListo || enPantalla) && (U || usoMal);
 const EXTRAS_META = { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' };
 
 window.fbAsyncInit = () => { FB.init({ appId: META_APP, autoLogAppEvents: true, xfbml: false, version: 'v25.0' }); sdkListo = true; pintarConexion(); };
@@ -26,10 +26,27 @@ async function cargarConexion() {
   if (regreso) return terminarRegreso();
   const { data, error } = await cliente.from('conexiones_whatsapp').select('numero,nombre,estado,motivo,conectado_en,desconectado_en').eq('agente_id', agente.id).limit(1);
   if (error) { console.error(error); document.getElementById('conexion').innerHTML = '<p class="error">No se pudo revisar la conexión. Recarga la página.</p>'; return; }
-  conexion = data[0] || null;
+  conexion = data[0] || null; conexionLista = true;
   pintarConexion(true);
 }
 
+// Antes de conectar debe tener listo lo que el bot necesita para contestar bien.
+const porPreparar = () => { const p = U?.cuenta?.preparacion; return !conexion && p && !p.listo ? p : null; };
+function listaPreparar(p) {
+  const xs = [
+    ['Carga lo que vendes', !p.productos ? 'Agrega al menos un producto tuyo.' : p.ejemplos ? `Borra ${p.ejemplos === 1 ? 'el producto' : `los ${p.ejemplos}`} de ejemplo para que el bot no ${p.ejemplos === 1 ? 'lo' : 'los'} ofrezca.` : p.productos < 5 ? `Tienes solo ${p.productos}. El bot no podrá responder por lo demás.` : `Tienes ${enMiles(p.productos)}.`, '#productos', p.productos > 0 && !p.ejemplos],
+    ['Completa pagos, envíos y ubicación', p.datos.length ? `Falta: ${p.datos.map(escapar).join(', ')}.` : 'Ya están completos.', '#memorias', !p.datos.length],
+    ['Guarda tu horario', p.horario ? 'Ya está guardado.' : 'Revisa el de ejemplo y toca Guardar.', '#horario', p.horario],
+    ['Prueba el bot', p.probo ? 'Ya lo probaste.' : 'Escríbele como si fueras un cliente.', 'panel.html#probar', p.probo],
+  ], sigue = xs.findIndex((x) => !x[3]);
+  return `<h2>Primero prepara tu asistente</h2><p class="sub" style="margin-top:6px">Tu prueba de 8 días todavía no ha empezado. Carga lo que vendes para que el bot les conteste bien a tus clientes. Cuando termines, aquí sale el botón para conectar tu WhatsApp.</p>
+    <div class="pasos-inicio"><ol>${xs.map(([t, d, h, ok], i) => `<li class="${ok ? 'listo' : i === sigue ? 'sigue' : ''}"><a href="${h}"><span><b>${t}</b><small>${d}</small></span><em>${ok ? 'Listo' : 'Hacerlo'}</em></a></li>`).join('')}</ol></div>`;
+}
+let claveCuenta = '';
+function revisarPreparacion() {
+  const c = JSON.stringify([!!U || usoMal, U?.cuenta?.preparacion]); if (!conexionLista || c === claveCuenta) return;
+  claveCuenta = c; pintarConexion(!!porPreparar() || !document.getElementById('conectarWA'));
+}
 function pintarConexion(todo) {
   const c = document.getElementById('conexion'), b = document.getElementById('conectarWA');
   if (b && !todo) { b.disabled = !listoMeta(); b.textContent = listoMeta() ? 'Conectar mi WhatsApp' : 'Cargando…'; return; }
@@ -43,6 +60,7 @@ function pintarConexion(todo) {
       <button type="submit">Guardar</button> <button type="button" class="texto rojo" id="desconectarWA">Desconectar</button></form><div id="mensajeConexion" class="mensaje" role="status"></div>`;
     return;
   }
+  const falta = porPreparar(); if (falta) { c.innerHTML = listaPreparar(falta); return; }
   const caida = conexion?.estado === 'desconectada';
   c.innerHTML = `${caida ? `<p class="fuerte rojo">El ${escapar(telBonito(conexion.numero))} se desconectó ${cuando(conexion.desconectado_en)} y el bot no lo está atendiendo.</p>` : agente.phone_number_id ? '<p class="sub">Hoy usas el número de prueba de Meta. Al conectar el tuyo, el bot deja de responder en el de prueba.</p>' : ''}
     <p style="margin-top:10px"><b>Antes de empezar</b></p>
@@ -135,7 +153,7 @@ async function terminarConexion(code, numeros) {
 
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
-  if (b.id === 'conectarWA') conectarWhatsApp();
+  if (b.id === 'conectarWA') porPreparar() ? pintarConexion(true) : conectarWhatsApp(); // sin esperas: el navegador bloquea la ventana si no sale del toque
   if (b.id === 'desconectarWA') {
     if (b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = 'Sí, desconectar'; return mostrar('mensajeConexion', 'El bot deja de atender este número. Tus chats en el celular no se borran.', 'error'); }
     b.disabled = true;
@@ -154,9 +172,9 @@ document.addEventListener('submit', async (ev) => {
     if (!n.buenos.length) return mostrar('mensajeConexion', 'Escribe al menos un número de prueba, o escoge «A nadie».', 'error');
     d.numeros_prueba = n.buenos;
   }
-  if (modo === 'todos' && agente.modo_bot !== 'todos' && b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = 'Sí, responder a todos'; return mostrar('mensajeConexion', (ejemplosCargados().length ? 'Ojo: todavía tienes productos de ejemplo y el bot los va a ofrecer. ' : '') + 'El bot le va a responder a todo el que te escriba, también a tu familia y proveedores, menos a los que pusiste en «A quiénes no contesta». ¿Seguro?', 'error'); }
+  if (modo === 'todos' && agente.modo_bot !== 'todos' && b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = 'Sí, responder a todos'; return mostrar('mensajeConexion', (ejemplosCargados().length ? 'Ojo: todavía tienes productos de ejemplo y el bot los va a ofrecer. ' : '') + (U?.cuenta?.estado === 'prueba' && !U.cuenta.desde ? 'Hoy empieza tu prueba gratis: 8 días o 100 mensajes. ' : '') + 'El bot le va a responder a todo el que te escriba, también a tu familia y proveedores, menos a los que pusiste en «A quiénes no contesta». ¿Seguro?', 'error'); }
   b.disabled = true;
   const { data, error } = await cliente.from('agentes').update(d).eq('id', agente.id).select('*');
   if (error || !data.length) { console.error(error); b.disabled = false; return mostrar('mensajeConexion', 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
-  agente = data[0]; pintarConexion(true); pintarBot(agente); mostrar('mensajeConexion', 'Guardado.', 'ok');
+  agente = data[0]; pintarConexion(true); pintarBot(agente); mostrar('mensajeConexion', 'Guardado.', 'ok'); cargarUso();
 });

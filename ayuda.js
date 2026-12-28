@@ -6,7 +6,7 @@ async function cargarHorario() {
   if (error) { console.error(error); $('#zonaHorario').innerHTML = $('#zonaSeguimiento').innerHTML = '<p class="error">No se pudo cargar. Recarga la página.</p>'; return; }
   pintarSeguimiento(data[0]);
   horario = data[0] || { semana: TIPOS_NEGOCIO.tienda.semana, festivo: null, excepciones: {}, dias_cotizacion: 7 };
-  $('#zonaHorario').innerHTML = `${data[0] ? '' : '<p class="nota" style="margin-bottom:12px">Todavía no has guardado tu horario. Este es un ejemplo.</p>'}<form id="formHorario">${DIAS_SEM.map(([k, n]) => {
+  $('#zonaHorario').innerHTML = `${data[0]?.revisado ? '' : '<p class="nota" style="margin-bottom:12px"><b>Este horario es de ejemplo.</b> Cámbialo si hace falta y toca Guardar.</p>'}<form id="formHorario">${DIAS_SEM.map(([k, n]) => {
     const r = k === 'f' ? horario.festivo : horario.semana[k];
     return `<div class="dia-hor"><label class="marca-disp"><input type="checkbox" data-dia="${k}"${r ? ' checked' : ''}> ${n}</label><span class="horas"${r ? '' : ' hidden'}><input type="time" data-de="${k}" aria-label="${n}, abre" value="${r?.[0] || '08:00'}"> a <input type="time" data-a="${k}" aria-label="${n}, cierra" value="${r?.[1] || '18:00'}"></span><span class="sub"${r ? ' hidden' : ''}>Cerrado</span></div>`;
   }).join('')}<p class="sub" style="margin-top:12px">Los festivos de Colombia ya están incluidos. Si un día normalmente cierras, sigue cerrado aunque sea festivo.</p><button type="submit">Guardar horario</button><div id="mensajeHorario" class="mensaje" role="status"></div></form>`;
@@ -25,7 +25,7 @@ document.addEventListener('submit', async (ev) => {
     if (k === 'f') festivo = abre ? [de, a] : null; else semana[k] = abre ? [de, a] : null;
   }
   const b = f.querySelector('[type=submit]'); b.disabled = true;
-  const { data, error } = await cliente.from('horarios').upsert({ agente_id: agente.id, semana, festivo, excepciones: horario.excepciones || {}, dias_cotizacion: horario.dias_cotizacion || 7 }).select('*');
+  const { data, error } = await cliente.from('horarios').upsert({ agente_id: agente.id, semana, festivo, excepciones: horario.excepciones || {}, dias_cotizacion: horario.dias_cotizacion || 7, revisado: true }).select('*');
   b.disabled = false;
   if (error || !data?.length) { console.error(error); return mostrar('mensajeHorario', 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
   horario = data[0]; pintarSeguimiento(horario); mostrar('mensajeHorario', 'Horario guardado. El bot ya lo usa.', 'ok');

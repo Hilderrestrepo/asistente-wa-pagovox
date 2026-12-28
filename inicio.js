@@ -8,17 +8,20 @@ async function cargarPasos() {
     const una = (t) => cliente.from(t).select('id').eq('agente_id', E.agente.id).limit(1);
     const [c, p, m, a, ej, ig] = await Promise.all([cliente.from('conexiones_whatsapp').select('estado').eq('agente_id', E.agente.id).limit(1), una('productos'), cliente.from('memorias').select('contenido').eq('agente_id', E.agente.id).limit(1000), cliente.from('agentes').select('*').eq('id', E.agente.id).limit(1), una('productos').eq('categoria_oficial', EJEMPLO), cliente.from('ignorados').select('telefono').eq('agente_id', E.agente.id).limit(1)]);
     const ag = fallo(a)[0]; if (ag) E.agente = ag;
-    const conectado = fallo(c)[0]?.estado === 'activa';
+    if (!U) await cargarUso();
+    const conectado = fallo(c)[0]?.estado === 'activa', pr = U?.cuenta?.preparacion; // solo viene mientras no ha empezado su prueba
     const temas = fallo(m), faltan = temas.filter((x) => faltantes(x.contenido)).length, ejemplos = fallo(ej).length > 0;
     let probo = E.agente.phone_number_id; try { probo ||= localStorage['probo_' + E.agente.id]; } catch (_) { /* sin guardado local */ }
+    if (pr) probo = pr.probo;
     N.pasos = [
       ['Prepara tu asistente', 'Escoge tu tipo de negocio y queda casi listo.', '#comenzar', !esNuevo()],
-      ['Prueba el bot', 'Escríbele como si fueras un cliente.', '#probar', !!probo],
-      ['Completa los datos de tu negocio', faltan ? `Te ${faltan === 1 ? 'falta 1 tema' : `faltan ${faltan} temas`}: envíos, pagos, dirección.` : 'Envíos, pagos, dirección.', 'configuracion.html#memorias', temas.length > 0 && !faltan],
       ['Pon tus productos y precios', ejemplos ? 'Hoy tienes productos de ejemplo. Cámbialos por los tuyos.' : 'El bot cotiza con esta lista.', 'configuracion.html#productos', fallo(p).length > 0 && !ejemplos],
+      ['Completa los datos de tu negocio', faltan ? `Te ${faltan === 1 ? 'falta 1 tema' : `faltan ${faltan} temas`}: envíos, pagos, dirección.` : 'Envíos, pagos, dirección.', 'configuracion.html#memorias', temas.length > 0 && !faltan],
+      ['Guarda tu horario', 'Para que el bot sepa cuándo están abiertos.', 'configuracion.html#horario', !pr || pr.horario],
+      ['Prueba el bot', 'Escríbele como si fueras un cliente.', '#probar', !!probo],
       ['Conecta tu WhatsApp', E.agente.phone_number_id && !conectado ? 'Hoy usas el número de prueba de Meta.' : 'Sigues usándolo en tu celular como siempre.', 'configuracion.html#conexion', conectado],
       ['Escoge a quiénes no les contesta', 'Tu familia, tus empleados y tus proveedores.', 'configuracion.html#ignorados', !!fallo(ig).length],
-      ['Ponlo a atender a todos', 'Primero lo pruebas con uno o dos celulares.', 'configuracion.html#conexion', conectado && E.agente.modo_bot === 'todos'],
+      ['Ponlo a atender a todos', pr ? 'Aquí empiezan tus 8 días de prueba.' : 'Primero lo pruebas con uno o dos celulares.', 'configuracion.html#conexion', conectado && E.agente.modo_bot === 'todos'],
     ];
   } catch (e) { console.error(e); }
   N.cargando = false;
@@ -31,7 +34,7 @@ function verInicio() {
   const caja = (n, t, d, h, col) => `<a class="tarjeta dato ${n && n !== '$0' ? col : ''}" href="${h}"><b>${n}</b><span>${t}</span><small>${d}</small></a>`;
   const faltan = (N.pasos || []).filter((p) => !p[3]).length, sigue = (N.pasos || []).findIndex((p) => !p[3]);
   return `<div class="hoja pila"><header><h1>Hoy en ${escapar(E.agente.negocio)}</h1><p class="sub" style="margin-top:6px">${escapar(new Date().toLocaleDateString('es-CO', { timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long' }))}</p></header>
-    ${tarjetaBot(E.agente)}${tarjetaTimbre(E.agente)}${tarjetaUso()}
+    ${tarjetaCuenta()}${tarjetaBot(E.agente)}${tarjetaTimbre(E.agente)}${tarjetaUso()}
     <div class="datos-dia">${caja(urgen.length, urgen.length === 1 ? 'chat te necesita' : 'chats te necesitan', 'Piden ayuda o esperan respuesta', '#chats', 'rojo')}${caja(rev.length, rev.length === 1 ? 'pago por revisar' : 'pagos por revisar', 'Mira si llegó la plata', '#pagos', 'ocre')}${caja(listos.length, listos.length === 1 ? 'pedido por enviar' : 'pedidos por enviar', 'Ya están cobrados', '#pedidos', 'verde')}${caja(pesos(llego), 'llegó hoy', 'Pagos que confirmaste', '#pagos', '')}</div>
     ${N.pasos && faltan ? `<section class="tarjeta pasos-inicio"><header><h2>Primeros pasos</h2><p class="sub">${faltan === 1 ? 'Te falta uno.' : `Te faltan ${faltan}.`}</p></header><ol>${N.pasos.map(([t, d, h, ok], i) => `<li class="${ok ? 'listo' : i === sigue ? 'sigue' : ''}"><a href="${h}"><span><b>${t}</b><small>${d}</small></span><em>${ok ? 'Listo' : 'Hacerlo'}</em></a></li>`).join('')}</ol></section>` : ''}
     ${urgen.length ? `<section class="pila" style="gap:12px"><h2>Te necesitan a ti</h2><div class="tarjeta">${urgen.slice(0, 5).map((c) => `<a class="fila-cliente" href="#chats" data-irchat="${c.id}"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><span class="cuerpo"><b>${escapar(nombreDe(c))}</b><span class="sub corta">${escapar(c.alerta || c.texto)}</span></span><time class="sub">${cuando(c.enviado_en || c.ultima_actividad, true)}</time></a>`).join('')}</div></section>` : ''}</div>`;

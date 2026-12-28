@@ -147,6 +147,7 @@
     marcarMenu(k); scrollTo(0, 0);
     if (k === 'plan' && agente) { pintarPlan(); cargarUso(); }
     if (k === 'negocios' && agente) cargarNegocios();
+    if (k === 'conexion' && agente) cargarUso();
   }
   window.addEventListener('hashchange', verSeccion);
 
