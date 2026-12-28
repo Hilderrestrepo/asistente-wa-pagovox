@@ -196,4 +196,23 @@ document.addEventListener('click', async (e) => {
   await a.prompt(); await a.userChoice; pintarInstalar();
 });
 pintarInstalar();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Cuando se publica algo nuevo, el panel se recarga solo, sin quitarle a nadie lo que está escribiendo u oyendo.
+if ('serviceWorker' in navigator) {
+  const tocados = new Set();
+  document.addEventListener('input', (e) => tocados.add(e.target), true);
+  const ocupado = () => [...tocados].some((c) => c.isConnected && (c.type === 'checkbox' || c.type === 'radio' ? c.checked !== c.defaultChecked : c.value !== ''))
+    || (typeof SON !== 'undefined' && !SON.paused) || !!document.querySelector('dialog[open]');
+  let yaHabia = !!navigator.serviceWorker.controller, pendiente = false;
+  const recargar = () => {
+    if (!pendiente || ocupado()) return;
+    pendiente = false;
+    if (typeof E !== 'undefined' && E.sec === 'chats' && E.chat) history.replaceState(null, '', '#chat-' + E.chat); // vuelve al mismo chat
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (yaHabia) pendiente = true; yaHabia = true; recargar(); });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const buscar = () => { reg.update().catch(() => {}); recargar(); };
+    setInterval(buscar, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) buscar(); });
+  }).catch(() => {});
+}
