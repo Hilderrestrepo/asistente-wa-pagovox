@@ -55,6 +55,9 @@ function verChats() {
   const vacio = E.chats.length ? `<p class="vacio">${E.f.chats && !E.busca ? 'No hay chats sin responder.' : 'Nadie coincide con esos filtros.'}</p>` : `<p class="vacio"><b>Todavía no hay chats</b>${E.agente.phone_number_id ? 'Cuando un cliente escriba, aparece aquí.' : 'Tu WhatsApp aún no está conectado. Conéctalo en <a href="configuracion.html">Mi agente</a>.'}</p>`;
   return `<section class="lista" aria-label="Lista de chats"><h1>Chats</h1><div class="busca"><label for="busca">Buscar</label><input id="busca" type="search" placeholder="Nombre o celular" value="${escapar(E.busca)}">${E.chats.length ? fichas('chats', E.f.chats, [['', 'Todos'], ['sin', 'Sin responder', nSin]], 'Filtro de chats') : ''}</div><div id="filas">${filas || vacio}</div></section>${verChat()}`;
 }
+// El bot se calla solo cuando el dueño escribe, y vuelve a los minutos que tenga puestos el negocio.
+const minutosPausa = () => { const n = E.agente.pausa_minutos ?? 15; return n === 1 ? '1 minuto' : n + ' minutos'; };
+const notaPausa = (c, h) => E.agente.modo_bot === 'apagado' ? '' : `<p class="sub nota-pausa">${!h ? `Al enviar, el bot se calla ${minutosPausa()} en este chat.` : c.pausa_hasta ? `El bot vuelve a las ${horaDe(c.pausa_hasta)} Si escribes otra vez, espera ${minutosPausa()} más.` : 'El bot no contesta aquí hasta que toques «Devolver al bot».'}</p>`;
 function verChat() {
   const c = E.chats.find((x) => x.id === E.chat);
   if (!c) return '<section class="det"><p class="vacio"><b>Elige un chat</b>Aquí verás la conversación.</p></section>';
@@ -64,10 +67,9 @@ function verChat() {
     return `<div class="m ${m.autor}"><div>${dentroDelMensaje(m)}</div><small>${{ cliente: 'Cliente', bot: 'Bot', persona: 'Tú' }[m.autor]}, ${cuando(m.enviado_en)}</small></div>`;
   }).join('');
   const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`
-    : !h ? '<p class="sub">El bot responde este chat. Para escribir tú, pulsa <b>Tomar el chat</b>.</p>'
-    : `<form id="envio"><textarea id="texto" aria-label="Tu mensaje" placeholder="Escribe tu mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea><button type="submit">Enviar</button></form>${notaEnvio()}`;
+    : `<form id="envio"><textarea id="texto" aria-label="Tu mensaje" placeholder="Escribe tu mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea><button type="submit">Enviar</button></form>${notaPausa(c, h)}${notaEnvio()}`;
   return `<section class="det" aria-label="Conversación"><header class="cab"><div><button type="button" class="texto volver" data-volver>Volver a los chats</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
-    <div><button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle nunca</button> ${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="${h ? 'claro' : ''}" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Tomar el chat'}</button></div></header>
+    <div><button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle nunca</button> ${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="claro" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Pausar el bot'}</button></div></header>
     <div class="msgs" id="msgs">${ms || '<p class="sub">Sin mensajes.</p>'}</div><div class="escribe">${pie}</div></section>`;
 }
 
@@ -198,7 +200,7 @@ document.addEventListener('click', async (ev) => {
   else if (d.irchat) abrirChat(d.irchat);
   else if (d.pedido || d.irpedido) { E.pedido = d.pedido || d.irpedido; if (d.pedido) pintar(true); }
   else if ('volver' in d) { E.sec === 'chats' ? E.chat = null : E.pedido = null; pintar(); }
-  else if (d.tomar) hacer(b, async () => { cambio(await chatPoner(d.tomar, { estado: 'humano', pausa_hasta: null })); await atender(d.tomar); }, 'El chat es tuyo. El bot quedó en pausa.');
+  else if (d.tomar) hacer(b, async () => { cambio(await chatPoner(d.tomar, { estado: 'humano', pausa_hasta: null })); await atender(d.tomar); }, 'El bot no contesta este chat hasta que se lo devuelvas.');
   else if (d.devolver) hacer(b, async () => { cambio(await chatPoner(d.devolver, { estado: 'bot', pausa_hasta: null })); await atender(d.devolver); }, 'El bot vuelve a responder este chat.');
   else if (d.atendido) hacer(b, () => atender(d.atendido), 'Listo.');
   else if (d.pago) hacer(b, async () => cambio(await cliente.from('pagos').update({ estado: d.a, revisado_en: d.a === 'por_revisar' ? null : new Date().toISOString() }).eq('id', d.pago).select('id')), { confirmado: 'Pago confirmado.', rechazado: 'Marcado como no recibido.', por_revisar: 'Volvió a pagos por revisar.' }[d.a]);
@@ -231,7 +233,7 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('submit', (ev) => {
   if (ev.target.id !== 'envio') return;
   ev.preventDefault();
-  const id = E.chat, texto = (E.borrador[id] || '').trim();
+  const id = E.chat, texto = (E.borrador[id] || '').trim(), antes = E.chats.some((c) => c.id === id && enHumano(c));
   if (!texto) return;
   hacer($('#envio button'), async () => {
     const { data } = await cliente.auth.getSession();
@@ -240,6 +242,7 @@ document.addEventListener('submit', (ev) => {
     if (!r.ok) throw Object.assign(new Error('envío'), { amable: j.error });
     E.borrador[id] = ''; cargarUso();
     if (j.aviso) avisar(j.aviso, true);
+    else if (j.pausa_hasta && !antes) avisar(`Tomaste la conversación. El bot se calla ${minutosPausa()}.`);
   });
 });
 
