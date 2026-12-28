@@ -24,7 +24,7 @@ async function traer() {
 }
 async function traerMensajes() {
   const id = E.chat;
-  const m = fallo(await cliente.from('mensajes').select('id,autor,texto,adjuntos,enviado_en,leyendo').eq('conversacion_id', id).order('enviado_en', { ascending: false }).limit(150));
+  const m = fallo(await cliente.from('mensajes').select('id,autor,texto,adjuntos,enviado_en,leyendo,origen').eq('conversacion_id', id).order('enviado_en', { ascending: false }).limit(150));
   if (id === E.chat) E.msgs = m.reverse();
 }
 
@@ -58,13 +58,20 @@ function verChats() {
 // El bot se calla solo cuando el dueño escribe, y vuelve a los minutos que tenga puestos el negocio.
 const minutosPausa = () => { const n = E.agente.pausa_minutos ?? 15; return n === 1 ? '1 minuto' : n + ' minutos'; };
 const notaPausa = (c, h) => E.agente.modo_bot === 'apagado' ? '' : `<p class="sub nota-pausa">${!h ? `Al enviar, el bot se calla ${minutosPausa()} en este chat.` : c.pausa_hasta ? `El bot vuelve a las ${horaDe(c.pausa_hasta)} Si escribes otra vez, espera ${minutosPausa()} más.` : 'El bot no contesta aquí hasta que toques «Devolver al bot».'}</p>`;
+// Etiqueta para saber de un vistazo si escribió el bot o el dueño, y por dónde.
+function quienEscribio(m) {
+  if (m.autor === 'cliente') return '';
+  if (m.autor === 'bot') return '<span class="quien">🤖 Bot</span>';
+  const por = m.origen === 'whatsapp' ? ' · desde tu WhatsApp' : m.origen === 'panel' ? ' · desde el panel' : /^plantilla_/.test(m.origen || '') ? ' · plantilla' : '';
+  return `<span class="quien">👤 Tú${por}</span>`;
+}
 function verChat() {
   const c = E.chats.find((x) => x.id === E.chat);
   if (!c) return '<section class="det"><p class="vacio"><b>Elige un chat</b>Aquí verás la conversación.</p></section>';
   const h = enHumano(c), ped = E.pedidos.find((p) => p.conversacion_id === c.id);
   const estado = !h ? 'Lo atiende el bot' : c.pausa_hasta ? 'Bot en pausa hasta las ' + horaDe(c.pausa_hasta) : 'Lo atiendes tú. El bot está en pausa.';
   const ms = E.msgs.map((m) => {
-    return `<div class="m ${m.autor}"><div>${dentroDelMensaje(m)}</div><small>${{ cliente: 'Cliente', bot: 'Bot', persona: 'Tú' }[m.autor]}, ${cuando(m.enviado_en)}</small></div>`;
+    return `<div class="m ${m.autor}"><div>${quienEscribio(m)}${dentroDelMensaje(m)}<small>${m.autor === 'cliente' ? 'Cliente, ' : ''}${cuando(m.enviado_en)}</small></div></div>`;
   }).join('');
   const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`
     : `<form id="envio"><textarea id="texto" aria-label="Tu mensaje" placeholder="Escribe tu mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea><button type="submit">Enviar</button></form>${notaPausa(c, h)}${notaEnvio()}`;

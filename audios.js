@@ -41,7 +41,7 @@ function dentroDelMensaje(m) {
   const as = m.adjuntos || [], ruta = (a) => `${E.agente.id}/${a.media_id}`, audio = as.find((a) => a.tipo === 'audio' && a.media_id);
   if (/^\[audio\]/.test(m.texto || '')) {
     const t = m.texto.replace(/^\[audio\]\s*/, '');
-    return `${audio ? cuadroAudio(ruta(audio)) : ''}${t ? `<span class="dijo">🎤 Audio: «${escapar(t)}»</span>` : m.leyendo ? '<span class="dijo">🎤 Pasando a texto…</span>' : `<span class="dijo rojo">🎤 No se pudo pasar a texto.${audio ? ' Óyelo y contéstale tú.' : ''}</span>`}`;
+    return `${audio ? cuadroAudio(ruta(audio)) : ''}${t ? `<span class="dijo">🎤 Audio: «${escapar(t)}»</span>` : m.leyendo ? '<span class="dijo">🎤 Pasando a texto…</span>' : m.autor === 'persona' ? (audio ? '' : '<span class="dijo">🎤 Audio</span>') : `<span class="dijo rojo">🎤 No se pudo pasar a texto.${audio ? ' Óyelo y contéstale tú.' : ''}</span>`}`;
   }
   const propias = as.filter((a) => a.tipo === 'producto' && String(a.url).startsWith(SUPABASE_URL + '/storage/v1/object/public/productos/'));
   const fotos = as.filter((a) => a.media_id && a.tipo !== 'audio');
