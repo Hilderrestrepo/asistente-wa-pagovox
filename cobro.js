@@ -1,0 +1,64 @@
+// Pagar el plan con el QR de PagoVox. Se muestra cuando ajustes.cobro_qr está en 1.
+let COBRO = null, relojCobro;
+const conQr = () => U?.cobra && Number(U.precios?.cobro_qr) === 1;
+async function pedirCobro(cuerpo) {
+  const { data } = await cliente.auth.getSession();
+  const r = await fetch(SUPABASE_URL + '/functions/v1/cobro', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + data.session?.access_token }, body: JSON.stringify(cuerpo) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error('cobro'), { amable: j.error });
+  return j;
+}
+const pedirQueEscriban = () => U.cuenta.pidio_plan ? `<p class="sub">Ya nos pediste que te escribamos, ${cuando(U.cuenta.pidio_plan)}</p>` : '<button type="button" class="claro" data-pedirplan>Prefiero que me escriban</button><p class="mensaje error" role="alert"></p>';
+const cerrarCobro = '<button type="button" class="claro" data-bot="cerrar">Cerrar</button>';
+function pintarCobro() {
+  const c = COBRO, d = c.deuda ? `<p class="sub">Tu plan, ${pesos(c.precio)}, más ${pesos(c.deuda)} de paquetes.</p>` : '';
+  dialogoBot(`<div class="cobro"><h2>Paga exactamente ${pesos(c.valor)}</h2>${d}<p>Los últimos pesos nos dicen que el pago es tuyo. No lo redondees.</p>
+    <img src="data:image/png;base64,${escapar(c.imagen)}" alt="QR para pagar ${pesos(c.valor)}">
+    <dl><div><dt>Llave</dt><dd>${escapar(c.llave)}</dd><button type="button" class="claro" data-copiarcobro="llave">Copiar</button></div><div><dt>Valor</dt><dd>${pesos(c.valor)}</dd><button type="button" class="claro" data-copiarcobro="valor">Copiar</button></div></dl>
+    <p class="sub">Sale a nombre de ${escapar(c.nombre)}. Sirve desde cualquier banco con Bre-B.</p>
+    <details class="guia"><summary>¿Estás en el mismo celular?</summary><p>Guarda la imagen y súbela en la app de tu banco, donde dice pagar con QR. También puedes enviar a la llave y pegar el valor.</p><a class="boton claro" download="Pago ${c.valor}.png" href="data:image/png;base64,${escapar(c.imagen)}">Guardar el QR</a></details>
+    <p class="nota" role="status" id="estadoCobro">Esperando tu pago. Puedes cerrar esto: tu plan se activa solo cuando llegue.</p><div class="botones">${cerrarCobro}</div></div>`);
+}
+async function mirarCobro() {
+  clearTimeout(relojCobro);
+  const abierto = () => $('#dlgBot')?.open && $('#estadoCobro');
+  if (!COBRO || !abierto()) return;
+  const c = COBRO;
+  if (!document.hidden) try {
+    const r = await pedirCobro({ accion: 'estado', valor: c.valor });
+    if (r.pagado) {
+      COBRO = null;
+      if (abierto()) dialogoBot(`<div class="cobro"><h2 class="verde">Pago recibido</h2><p>Gracias. Tu plan queda activo hasta el <b>${fechaDe(r.hasta)}</b>.</p><div class="botones"><button type="button" data-bot="cerrar">Listo</button></div></div>`);
+      return cargarUso();
+    }
+  } catch (e) { console.error(e); } // vuelve a preguntar en un momento
+  if (COBRO === c && abierto()) relojCobro = setTimeout(mirarCobro, 5000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) mirarCobro(); });
+async function abrirCobro() {
+  COBRO = null;
+  dialogoBot(`<h2>Pagar mi plan</h2><p class="sub" role="status" style="margin:10px 0 14px">Creando tu QR…</p><div class="botones">${cerrarCobro}</div>`);
+  try {
+    const c = await pedirCobro({ accion: 'crear' });
+    if (!$('#dlgBot').open) return;
+    COBRO = c; pintarCobro(); relojCobro = setTimeout(mirarCobro, 5000);
+  } catch (e) {
+    console.error(e); if (!$('#dlgBot').open) return;
+    dialogoBot(`<h2>No se pudo crear el QR</h2><p class="error" style="margin:10px 0 14px">${escapar(e.amable || 'Revisa tu internet e inténtalo otra vez.')}</p><div class="botones"><button type="button" data-pagarplan>Intentar otra vez</button>${cerrarCobro}</div>`);
+  }
+}
+document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-pagarplan]')) return abrirCobro();
+  const b = e.target.closest('[data-copiarcobro]'); if (!b || !COBRO) return;
+  // El valor se copia sin puntos, como lo piden los bancos.
+  try { await navigator.clipboard.writeText(String(COBRO[b.dataset.copiarcobro])); b.textContent = 'Copiado'; } catch (_) { b.textContent = 'No se pudo'; }
+  setTimeout(() => { b.textContent = 'Copiar'; }, 2000);
+});
+// Pagos hechos, en «Mi plan».
+let misPagos = null;
+async function cargarPagos() {
+  const { data, error } = await cliente.rpc('mis_cobros');
+  if (error) return console.error(error);
+  misPagos = data; const z = $('#zonaPagos'); if (z) z.innerHTML = tarjetaPagos();
+}
+const tarjetaPagos = () => !misPagos?.length ? '' : `<div class="tarjeta"><h2>Mis pagos</h2><table class="tabla-uso"><tbody>${misPagos.map((p) => `<tr><th scope="row">${cuando(p.pagado_en)}<small>Plan ${escapar(p.plan)}${p.deuda ? ` y ${pesos(p.deuda)} de paquetes` : ''}, hasta el ${fechaDe(p.hasta)}</small></th><td class="der">${pesos(p.valor)}</td></tr>`).join('')}</tbody></table></div>`;

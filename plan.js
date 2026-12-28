@@ -17,7 +17,7 @@ const fechaCorta = (f) => new Date(f).toLocaleDateString('es-CO', { timeZone: ZO
 const graciaDe = (c) => new Date(new Date(c.pagado_hasta).getTime() + 2 * 864e5);
 const cuentaInactiva = () => U?.cuenta?.estado === 'inactivo';
 const enPrueba = () => !!U?.cuenta && U.cobra && !U.cuenta.pagado_hasta;
-const botonPlan = (t) => U.cuenta.pidio_plan ? `<p class="nota"><b>Ya recibimos tu solicitud</b>, ${cuando(U.cuenta.pidio_plan)} Te escribimos para activar tu plan.</p>` : `<button type="button" data-pedirplan>${t}</button><p class="mensaje error" role="alert"></p>`;
+const botonPlan = (t) => conQr() ? `<div class="botones"><button type="button" data-pagarplan>Pagar mi plan</button>${pedirQueEscriban()}</div>` : U.cuenta.pidio_plan ? `<p class="nota"><b>Ya recibimos tu solicitud</b>, ${cuando(U.cuenta.pidio_plan)} Te escribimos para activar tu plan.</p>` : `<button type="button" data-pedirplan>${t}</button><p class="mensaje error" role="alert"></p>`;
 const planYPrecio = () => { const p = U.plan; return !p ? '' : `<p class="sub">Plan ${escapar(p.nombre)}: ${enMiles(p.mensajes)} mensajes al mes por <b>${pesos(p.precio)}</b>.${p.hasta ? ` Ese precio va hasta el ${fechaDe(p.hasta)}; después son ${pesos(p.normal)}.` : ''}</p>`; };
 function tarjetaCuenta() {
   const c = U?.cuenta; if (!c || c.estado === 'siempre') return '';
@@ -28,7 +28,7 @@ function tarjetaCuenta() {
     const dias = Math.max(1, Math.ceil((new Date(c.hasta) - Date.now()) / 864e5)), faltan = Math.max(0, c.tope - c.usados), poco = dias <= 2 || faltan <= 20;
     return caja(poco ? 'cerca' : '', 'Tu prueba gratis', `Te ${dias === 1 ? 'queda <b>1 día</b>' : `quedan <b>${dias} días</b>`} y <b>${enMiles(faltan)} mensajes</b>. Va hasta el ${fechaDe(c.hasta)}.`, barraDe(c.usados, c.tope, 'Mensajes de tu prueba', false) + botonPlan('Quiero mi plan'));
   }
-  if (c.estado === 'activo') return caja('', 'Tu plan está activo', `Va hasta el ${fechaDe(c.pagado_hasta)}.`);
+  if (c.estado === 'activo') return caja('', 'Tu plan está activo', `Va hasta el ${fechaDe(c.pagado_hasta)}.`, conQr() ? '<button type="button" class="claro" data-pagarplan>Pagar el próximo mes</button>' : '');
   if (c.estado === 'por_vencer') return caja('cerca', 'Tu plan está por vencer', `Va hasta el ${fechaDe(c.pagado_hasta)}. Renuévalo para que el bot no se detenga.`, botonPlan('Renovar mi plan'));
   if (c.estado === 'vencido') return caja('lleno', 'Tu plan se venció', `El bot sigue contestando hasta el ${fechaDe(graciaDe(c))}. Renuévalo antes para que no se detenga.`, botonPlan('Renovar mi plan'));
   return c.pagado_hasta || c.desactivado ? caja('lleno', 'El bot está en pausa', `Ya no les contesta a tus clientes. ${guardado}`, botonPlan('Renovar mi plan')) : caja('lleno', 'Terminó tu prueba gratis', `El bot ya no les contesta a tus clientes. ${guardado}`, botonPlan('Quiero mi plan'));
@@ -112,7 +112,7 @@ function pintarPlan() {
   const z = $('#zonaPlan'); if (!z) return;
   if (!U) { z.innerHTML = `<div class="tarjeta"><p class="${usoMal ? 'error' : 'sub'}">${usoMal ? 'No se pudo cargar tu plan. Revisa tu internet y recarga la página.' : 'Cargando…'}</p></div>`; return; }
   const base = baseUso();
-  z.innerHTML = tarjetaCuenta() + `<div class="tarjeta"><h2>${enPrueba() ? `Tus mensajes de ${mesDe(U.mes)}` : `Tu plan de ${enMiles(U.limite)}, en ${mesDe(U.mes)}`}</h2>${enPrueba() ? '' : `${barraPlan()}<p>${estadoUso()}</p>`}
+  z.innerHTML = tarjetaCuenta() + `<div id="zonaPagos">${tarjetaPagos()}</div><div class="tarjeta"><h2>${enPrueba() ? `Tus mensajes de ${mesDe(U.mes)}` : `Tu plan de ${enMiles(U.limite)}, en ${mesDe(U.mes)}`}</h2>${enPrueba() ? '' : `${barraPlan()}<p>${estadoUso()}</p>`}
       <table class="tabla-uso"><tbody><tr><th scope="row">Respuestas del bot</th><td class="der">${enMiles(U.bot)}</td></tr><tr><th scope="row">Escritos por ti desde este panel</th><td class="der">${enMiles(U.panel)}</td></tr><tr><th scope="row">Escritos por ti desde tu WhatsApp</th><td class="der">Gratis</td></tr>${U.de_paquete ? `<tr><th scope="row">De estos, salieron de tu paquete</th><td class="der">${enMiles(U.de_paquete)}</td></tr>` : ''}</tbody></table>
       <p class="sub">Los mensajes que te mandan los clientes no cuentan.${enPrueba() ? '' : ` Te avisamos cuando lleves ${enMiles(base * 0.8)} y ${enMiles(base - 50)}.`}</p></div>
     <div class="tarjeta" id="paquetesPlan"><h2>Paquetes de mensajes</h2>${zonaPaquetes()}</div>
@@ -120,6 +120,7 @@ function pintarPlan() {
     <div class="tarjeta" id="tarjetaMeta"><h2>Tarjeta en Meta</h2><div id="zonaTarjeta">${zonaTarjeta()}</div><div id="mensajeTarjeta" class="mensaje" role="status"></div></div>
     <div class="tarjeta"><h2>Plantillas de ${mesDe(U.mes)}</h2>${zonaPlantillas()}</div>`;
   if (location.hash === '#plan') buscarPago();
+  if (U.cobra) cargarPagos();
 }
 let buscandoPago = false;
 async function buscarPago() {
@@ -194,19 +195,19 @@ document.addEventListener('submit', async (e) => {
 // Estado de cada negocio: prueba, plan al día, vencido o inactivo.
 function estadoNegocio(n) {
   const c = n.cuenta;
-  if (c.estado === 'siempre') return '<p class="estado-cuenta verde">Siempre activo</p>';
   const va = `${enMiles(c.usados)} de ${enMiles(c.tope)} mensajes`, boton = (que, valor, texto, seguro, clase = '') => `<button type="button" class="${clase}" data-cuenta="${que}" data-valor="${valor}" data-negocio="${n.id}" data-pregunta="${seguro}">${texto}</button>`;
+  if (c.estado === 'siempre') return `<p class="estado-cuenta verde">Siempre activo</p><div class="botones">${boton('cobra', 'si', 'Empezar a cobrarle', '¿Seguro? Sí, cobrarle', 'claro')}</div>`;
   const t = c.desactivado ? ['rojo', 'Desactivado por ti'] : c.estado === 'prueba' ? c.desde ? ['ocre', `En prueba hasta el ${fechaDe(c.hasta)}, ${va}`] : ['', n.numero ? `Conectado, sin empezar los 8 días. Lleva ${va}` : 'Preparando su asistente']
     : c.estado === 'activo' ? ['verde', `Activo hasta el ${fechaDe(c.pagado_hasta)}`] : c.estado === 'por_vencer' ? ['ocre', `Vence el ${fechaDe(c.pagado_hasta)}`] : c.estado === 'vencido' ? ['rojo', `Venció el ${fechaDe(c.pagado_hasta)}. El bot para el ${fechaDe(graciaDe(c))}`]
     : ['rojo', c.pagado_hasta ? `Inactivo. Venció el ${fechaDe(c.pagado_hasta)}` : `Inactivo. Terminó la prueba, ${va}`];
   return `<p class="estado-cuenta ${t[0]}">${t[1]}</p>${c.pidio_plan ? `<p class="nota"><b>Quiere su plan.</b> Lo pidió ${cuando(c.pidio_plan)}</p>` : ''}
-    <div class="botones">${boton('mes', 1, c.pagado_hasta ? 'Agregar 1 mes' : 'Activar 1 mes', '¿Ya te pagó? Sí, activar')}${c.pagado_hasta ? boton('dias', 3, 'Dar 3 días más', '¿Seguro? Sí, 3 días', 'claro') : c.desde || c.usados ? boton('prueba', 1, 'Dar otra prueba', '¿Seguro? 8 días y 100 mensajes', 'claro') : ''}${c.desactivado ? boton('desactivado', 'no', 'Volver a activar', '¿Seguro? Sí, activar', 'claro') : boton('desactivado', 'si', 'Desactivar', '¿Seguro? El bot se calla', 'claro rojo')}</div>`;
+    <div class="botones">${boton('mes', 1, c.pagado_hasta ? 'Agregar 1 mes' : 'Activar 1 mes', '¿Ya te pagó? Sí, activar')}${c.pagado_hasta ? boton('dias', 3, 'Dar 3 días más', '¿Seguro? Sí, 3 días', 'claro') : c.desde || c.usados ? boton('prueba', 1, 'Dar otra prueba', '¿Seguro? 8 días y 100 mensajes', 'claro') : ''}${c.desactivado ? boton('desactivado', 'no', 'Volver a activar', '¿Seguro? Sí, activar', 'claro') : boton('desactivado', 'si', 'Desactivar', '¿Seguro? El bot se calla', 'claro rojo')}${boton('cobra', 'no', 'Dejarlo sin cobro', '¿Seguro? Queda gratis y sin tope', 'claro')}</div>${(n.cobros || []).length ? `<details class="guia"><summary>Pagos con QR</summary>${n.cobros.map((p) => `<p>${cuando(p.pagado_en)}: <b>${pesos(p.valor)}</b>, hasta el ${fechaDe(p.hasta)}</p>`).join('')}</details>` : ''}`;
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-cuenta]'); if (!b) return;
   if (b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = b.dataset.pregunta; return; }
   const { cuenta, valor, negocio } = b.dataset; b.disabled = true;
-  ajustarNegocio(negocio, cuenta, valor, { mes: 'Listo, tiene 1 mes más.', dias: 'Listo, tiene 3 días más.', prueba: 'Listo, tiene otra prueba.', desactivado: valor === 'si' ? 'Desactivado. El bot ya no contesta.' : 'Activado otra vez.' }[cuenta]);
+  ajustarNegocio(negocio, cuenta, valor, { mes: 'Listo, tiene 1 mes más.', dias: 'Listo, tiene 3 días más.', prueba: 'Listo, tiene otra prueba.', desactivado: valor === 'si' ? 'Desactivado. El bot ya no contesta.' : 'Activado otra vez.', cobra: valor === 'si' ? 'Listo, ya tiene cobro.' : 'Listo, quedó sin cobro.' }[cuenta]);
 });
 async function cargarNegocios() {
   const z = $('#zonaNegocios'); if (!z) return;
