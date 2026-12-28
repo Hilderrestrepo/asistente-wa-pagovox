@@ -80,6 +80,12 @@ function avisoPago(p) {
   const falta = Number(p.cotizaciones.total) - suma;
   return !ped ? ['', ''] : falta > 0 ? ['Es un abono: faltan ' + pesos(falta), 'ocre'] : falta < 0 ? ['Sobran ' + pesos(-falta), 'ocre'] : ['Cubre todo el pedido', 'verde'];
 }
+// Lo que dijo PagoVox de este comprobante.
+function dichoPagoVox(p) {
+  const b = p.banco_dice, det = b ? [b.banco, b.hora ? cuando(b.hora) : '', b.nombre].filter(Boolean).map(escapar).join(', ') : '';
+  const t = { buscando: ['sub', 'PagoVox lo está buscando'], llego: ['sello', 'Pago verificado con PagoVox'], no_aparece: ['fuerte ocre', 'No ha aparecido en PagoVox'], usado: ['fuerte rojo', 'PagoVox: ese pago ya se había usado'], dudoso: ['fuerte ocre', 'PagoVox encontró un pago parecido. Revisa que sea este'] }[p.verificacion];
+  return !t || (p.verificacion === 'llego' && p.estado !== 'confirmado') ? '' : `<div class="${t[0]}">${t[1]}</div>${det ? `<div class="sub">En el banco: ${det}</div>` : ''}`;
+}
 function verPagos() {
   const quien = (p) => escapar(nombreDe(p.conversaciones?.clientes)) + (p.cotizaciones ? ', pedido ' + p.cotizaciones.numero : '');
   const cl = (p) => p.conversaciones?.clientes || {};
@@ -88,9 +94,9 @@ function verPagos() {
   const f = E.f.pagos, filtrado = f || E.fecha.pagos || E.q.pagos.trim();
   const pend = !f || f === 'por_revisar' ? de('por_revisar') : [], rev = f === 'por_revisar' ? [] : f ? de(f) : base.filter((p) => p.estado !== 'por_revisar');
   const datos = (p) => [p.banco, p.fecha_comprobante, p.referencia ? 'Ref. ' + p.referencia : ''].filter(Boolean).map(escapar).join(', ');
-  const lista = pend.map((p) => { const [t, col] = avisoPago(p); return `<article class="pago">${fotoDe(p)}<div class="datos"><div class="valor">${pesos(p.monto)}</div><div style="font-weight:600">${quien(p)}</div><div class="sub">${datos(p) || 'Sin datos del banco'}</div><div class="sub">Llegó al chat ${cuando(p.creado_en)}</div><div class="fuerte ${col}">${t}</div></div>
+  const lista = pend.map((p) => { const [t, col] = avisoPago(p); return `<article class="pago">${fotoDe(p)}<div class="datos"><div class="valor">${pesos(p.monto)}</div><div style="font-weight:600">${quien(p)}</div><div class="sub">${datos(p) || 'Sin datos del banco'}</div><div class="sub">Llegó al chat ${cuando(p.creado_en)}</div><div class="fuerte ${col}">${t}</div>${dichoPagoVox(p)}</div>
     <div class="acc"><button type="button" class="si" data-pago="${p.id}" data-a="confirmado">Sí llegó</button><button type="button" class="no" data-pago="${p.id}" data-a="rechazado">No llegó</button><button type="button" class="texto" data-mover="${p.id}">Es de otro pedido</button></div></article>`; }).join('');
-  const hechos = rev.map((p) => `<article class="pago">${fotoDe(p, true)}<div class="datos"><div style="font-size:18px;font-weight:800">${pesos(p.monto)}</div><div>${quien(p)}</div><div class="fuerte ${p.estado === 'confirmado' ? 'verde' : 'rojo'}">${p.estado === 'confirmado' ? 'Sí llegó' : 'No llegó'}${p.revisado_en ? ', ' + cuando(p.revisado_en) : ''}</div></div><button type="button" class="texto" data-pago="${p.id}" data-a="por_revisar">Deshacer</button></article>`).join('');
+  const hechos = rev.map((p) => `<article class="pago">${fotoDe(p, true)}<div class="datos"><div style="font-size:18px;font-weight:800">${pesos(p.monto)}</div><div>${quien(p)}</div><div class="fuerte ${p.estado === 'confirmado' ? 'verde' : 'rojo'}">${p.estado === 'confirmado' ? 'Sí llegó' : 'No llegó'}${p.revisado_en ? ', ' + cuando(p.revisado_en) : ''}</div>${dichoPagoVox(p)}</div><button type="button" class="texto" data-pago="${p.id}" data-a="por_revisar">Deshacer</button></article>`).join('');
   return `<div class="hoja pila"><header><h1>¿Llegó la plata?</h1><p class="sub" style="margin-top:6px">Revisa tu banco y marca cada comprobante. El cliente no recibe ningún mensaje al marcarlo.</p></header>
     ${E.pagos.length ? `<section class="pila" style="gap:12px" aria-label="Filtros">${barra('pagos', 'Cliente, valor o referencia')}${fichas('pagos', f, [['', 'Todos', base.length], ['por_revisar', 'Por revisar', de('por_revisar').length], ['confirmado', 'Sí llegó', de('confirmado').length], ['rechazado', 'No llegó', de('rechazado').length]], 'Estado del pago')}<p class="sumas"><span>Sí llegó <b class="verde">${suma(de('confirmado'))}</b></span><span>Por revisar <b class="ocre">${suma(de('por_revisar'))}</b></span></p>${tope(E.pagos)}</section>` : ''}
     ${f && f !== 'por_revisar' ? '' : `<section class="tarjeta" aria-label="Por revisar">${lista || (filtrado ? '<p class="vacio">No hay pagos por revisar con esos filtros.</p>' : '<p class="vacio"><b>No hay pagos por revisar</b>Cuando un cliente mande un comprobante, aparece aquí.</p>')}</section>`}
@@ -118,7 +124,7 @@ function verPedido() {
     <header style="display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center"><div><h1>${escapar(nombreDe(cl))}</h1><p class="sub">${etiqueta(p)}, ${cuando(p.creado_en)} · ${telBonito(cl?.telefono)}</p></div><a href="#chats" data-irchat="${p.conversacion_id}">Abrir el chat</a></header>
     <div class="pasos" role="group" aria-label="Estado del pedido">${pasos}</div>
     <div class="partes"><div class="tarjeta"><table><thead><tr><th scope="col">Cant.</th><th scope="col">Producto</th><th scope="col" class="der">Valor</th></tr></thead><tbody>${(p.items || []).map((i) => `<tr><td><b>${escapar(i.cantidad)}</b></td><th scope="row">${escapar(i.nombre)}</th><td class="der">${pesos(i.precio * i.cantidad)}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><th scope="row">Total</th><td class="der">${pesos(p.total)}</td></tr></tfoot></table></div>
-    <div><h3>Pagos de este pedido</h3>${p.pagos.map((x) => `<div class="tarjeta recibo">${fotoDe(x, true)}<div><div style="font-size:18px;font-weight:800">${pesos(x.monto)}</div><div class="sub">${escapar(x.banco || 'Sin banco')}</div><div class="fuerte ${e[x.estado][1]}">${e[x.estado][0]}</div></div></div>`).join('') || '<p class="sub" style="margin-top:8px">No hay comprobantes guardados.</p>'}
+    <div><h3>Pagos de este pedido</h3>${p.pagos.map((x) => `<div class="tarjeta recibo">${fotoDe(x, true)}<div><div style="font-size:18px;font-weight:800">${pesos(x.monto)}</div><div class="sub">${escapar(x.banco || 'Sin banco')}</div><div class="fuerte ${e[x.estado][1]}">${e[x.estado][0]}</div>${dichoPagoVox(x)}</div></div>`).join('') || '<p class="sub" style="margin-top:8px">No hay comprobantes guardados.</p>'}
     ${p.pagos.length ? `<p style="margin-top:12px;font-weight:700">${falta > 0 ? 'Faltan ' + pesos(falta) : falta < 0 ? 'Sobran ' + pesos(-falta) : 'Los comprobantes cubren el total'}</p>` : ''}</div></div></div></section>`;
 }
 

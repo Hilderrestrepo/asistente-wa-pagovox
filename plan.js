@@ -222,6 +222,7 @@ async function cargarNegocios() {
   const ficha = (n) => { const r = n.ia_respuestas + n.ia_pruebas, l = letras(n), e = resumenNegocio(n), ia = n.ia_usd * d, paga = ['activo', 'por_vencer', 'vencido'].includes(n.cuenta.estado); return `<details class="tarjeta negocio" data-ficha="${n.id}"${NF.abierto === n.id ? ' open' : ''}><summary><span><b>${escapar(n.negocio)}</b><small>${escapar(n.numero ? telBonito(n.numero) : n.correo || 'Sin correo')}</small></span><span class="der"><b class="${e[0]}">${e[1]}</b><small>${n.cobra ? `${escapar(n.plan.nombre)}, ${pesos(n.plan.precio)}${n.plan.precio !== n.plan.normal ? ' especial' : ''}` : 'Sin cobro'}</small></span></summary>
       <p class="sub">${n.dueno ? escapar(n.dueno) + ', ' : ''}${escapar(n.correo || 'Sin correo')}</p><p class="sub">${n.numero ? telBonito(n.numero) + ', ' : ''}${modo(n)}${n.cobra ? '' : '. Sin tope ni cobro'}</p>${estadoNegocio(n)}
       ${n.compras.filter((c) => !c.pagado_en).map((c) => `<div class="nota deuda"><p><b>Te debe ${pesos(c.precio)}</b><br>Paquete de ${enMiles(c.mensajes)}, ${cuando(c.pedido_en)}</p><button type="button" data-pagado="${c.id}" data-negocio="${n.id}">Ya me pagó</button></div>`).join('')}
+      ${formaLicencia(n)}
       ${n.cobra ? formaPrecio(n) : n.especial?.nota ? `<p class="sub">${escapar(n.especial.nota)}</p>` : ''}
       <table class="tabla-uso"><tbody>${paga ? `<tr><th scope="row">Te queda en ${mesDe(NEG.mes)}<small>Paga ${pesos(n.plan.precio)} y la IA va en ${pesos(ia)}, sin contar audios</small></th><td class="der"><b class="${n.plan.precio - ia < 0 ? 'rojo' : 'verde'}">${n.plan.precio - ia < 0 ? '-' : ''}${pesos(Math.abs(n.plan.precio - ia))}</b></td></tr>` : ''}
       <tr><th scope="row">Mensajes<small>${enMiles(n.bot)} del bot, ${enMiles(n.panel)} del panel${n.de_paquete ? `, ${enMiles(n.de_paquete)} salieron de paquetes` : ''}</small></th><td class="der">${enMiles(n.enviados)}</td></tr>
@@ -257,6 +258,36 @@ document.addEventListener('input', (e) => { if (e.target.id === 'qNegocios') { N
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-filtro=negocios]'); if (b) { NF.filtro = b.dataset.valor; pintarNegocios(); } });
 document.addEventListener('toggle', (e) => { const id = e.target.dataset?.ficha; if (id) NF.abierto = e.target.open ? id : NF.abierto === id ? null : NF.abierto; }, true);
 const leerPesos = (t) => { const x = t.replace(/[$\s]/g, ''); return /^\d{1,3}([.,]\d{3})+$|^\d+$/.test(x) ? Number(x.replace(/[.,]/g, '')) : NaN; };
+// Licencia de PagoVox con la que se confirman solos los comprobantes de este negocio.
+function formaLicencia(n) {
+  const l = n.pagovox;
+  return `<form class="precio-negocio" data-licencia="${n.id}"><label for="li_${n.id}">Licencia de PagoVox</label>
+    ${l ? `<p class="fuerte ${l.activa ? 'verde' : 'ocre'}">Licencia ${l.licencia}${l.nombre ? ', ' + escapar(l.nombre) : ''}</p><p class="sub">${escapar(l.correo || '')}. ${l.activa ? 'Los comprobantes se confirman solos.' : 'En pausa: solo funciona con el plan Pro al día.'}</p>` : '<p class="sub">Con ella, el bot confirma solo si llegó la plata. Va con el plan Pro.</p>'}
+    <input id="li_${n.id}" name="licencia" inputmode="numeric" autocomplete="off" placeholder="${l ? 'Otro número, si la vas a cambiar' : 'Ej.: 11'}"><div class="botones"><button type="submit">Buscar licencia</button>${l ? `<button type="button" class="claro rojo" data-quitarlicencia="${n.id}">Quitar</button>` : ''}</div><div class="mensaje" role="status"></div></form>`;
+}
+document.addEventListener('submit', async (e) => {
+  const id = e.target.dataset?.licencia; if (!id) return;
+  e.preventDefault();
+  const f = e.target, m = f.querySelector('.mensaje'), b = f.querySelector('[type=submit]'), n = Number(f.licencia.value.replace(/\D/g, '')), guardar = b.dataset.num === String(n);
+  const decir = (t, c = '') => { m.className = 'mensaje ' + c; m.innerHTML = t; };
+  if (!n) return decir('Escribe el número de la licencia, por ejemplo 11.', 'error');
+  b.disabled = true;
+  try {
+    const l = await pedirCobro({ accion: 'licencia', agente: id, licencia: n, guardar });
+    if (guardar) { avisar(`Listo, quedó con la licencia ${n}.`); return cargarNegocios(); }
+    decir(`<b>${escapar(l.nombre || 'Sin nombre')}</b>, ${escapar(l.correo)}<br>${l.pagos ? `${enMiles(l.pagos)} pagos en los últimos 2 días. El último, ${cuando(l.ultimo)}` : '<span class="ocre">PagoVox no tiene pagos de los últimos 2 días. Revisa que le esté funcionando.</span>'}`);
+    b.dataset.num = n; b.textContent = 'Sí, es esta. Unirla';
+  } catch (x) { console.error(x); decir(escapar(x.amable || 'No se pudo buscar. Revisa tu internet e inténtalo otra vez.'), 'error'); }
+  b.disabled = false;
+});
+document.addEventListener('input', (e) => { const b = e.target.closest('[data-licencia]')?.querySelector('[type=submit]'); if (b?.dataset.num) { delete b.dataset.num; b.textContent = 'Buscar licencia'; } });
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-quitarlicencia]'); if (!b) return;
+  if (b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = '¿Seguro? Sí, quitarla'; return; }
+  b.disabled = true;
+  try { await pedirCobro({ accion: 'licencia', agente: b.dataset.quitarlicencia, licencia: null }); avisar('Listo. Los comprobantes se revisan a mano.'); await cargarNegocios(); }
+  catch (x) { console.error(x); b.disabled = false; avisar(x.amable || 'No se pudo quitar. Inténtalo otra vez.', true); }
+});
 function formaPrecio(n) {
   const x = n.especial || {}, vencio = x.precio && x.hasta && new Date(x.hasta) < Date.now(), v = vencio ? null : x.precio, dura = v && x.hasta ? 'igual' : 'siempre';
   const ops = [...(dura === 'igual' ? [['igual', `Hasta el ${fechaDe(x.hasta)}`]] : []), ['siempre', 'Para siempre'], ['1', 'Por 1 mes'], ['3', 'Por 3 meses'], ['6', 'Por 6 meses'], ['12', 'Por 12 meses']];
