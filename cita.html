@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tu cita</title>
+<link rel="stylesheet" href="estilo.css">
+<style>.boton{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:12px;border-radius:10px;background:var(--azul);color:#fff;font-weight:700;text-decoration:none}.boton.claro{background:var(--celeste);color:#1d3594}</style>
+</head>
+<body>
+<main class="entrada"><section class="tarjeta" id="cita"></section></main>
+<script>
+// Todo viaja en la dirección, después del #: no se envía a ningún servidor.
+(() => {
+  const q = new URLSearchParams(location.hash.slice(1)), z = document.getElementById('cita');
+  const i = Number(q.get('i')) * 1000, m = Number(q.get('m')), titulo = (q.get('t') || '').slice(0, 80), negocio = (q.get('n') || '').slice(0, 80);
+  const poner = (tag, texto, clase) => { const e = document.createElement(tag); e.textContent = texto; if (clase) e.className = clase; z.append(e); return e; };
+  if (!(i > 0) || !(m > 0 && m <= 600) || !titulo) return poner('p', 'Este enlace no está completo. Pídelo otra vez por WhatsApp.');
+  const inicio = new Date(i), fin = new Date(i + m * 60000), sello = (d) => d.toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const nombre = negocio ? titulo + ' · ' + negocio : titulo;
+  poner('h1', titulo);
+  if (negocio) poner('p', negocio, 'sub');
+  poner('p', inicio.toLocaleString('es-CO', { timeZone: 'America/Bogota', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })).style.margin = '14px 0 6px';
+  const g = poner('a', 'Agregar a Google Calendar', 'boton');
+  g.href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&' + new URLSearchParams({ text: nombre, dates: sello(inicio) + '/' + sello(fin) });
+  g.target = '_blank'; g.rel = 'noopener';
+  const texto = (t) => t.replace(/[\\;,]/g, '\\$&').replace(/[\r\n]+/g, ' ');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PagoVox//Citas//ES', 'BEGIN:VEVENT', 'UID:' + i + '-' + m + '@pagovox', 'DTSTAMP:' + sello(new Date()), 'DTSTART:' + sello(inicio), 'DTEND:' + sello(fin), 'SUMMARY:' + texto(nombre), 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:' + texto(nombre), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = poner('a', 'Agregar al calendario del iPhone u otro', 'boton claro');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'cita.ics';
+  poner('p', 'Después toca «Guardar» en tu calendario.', 'sub mensaje');
+})();
+</script>
+</body>
+</html>

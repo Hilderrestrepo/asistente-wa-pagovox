@@ -2,10 +2,13 @@
 const F = { mias: null, todas: null };
 const prendida = (k) => !!F.mias?.some((f) => f.clave === k && f.incluida && f.prendida);
 
+// El menú solo muestra Citas a quien la tiene prendida.
+function menuCitas() { const a = $('[data-sec=citas]'); if (a) a.hidden = !prendida('citas'); }
+
 async function cargarFunciones() {
   const { data, error } = await cliente.rpc('mis_funciones');
   if (error) { console.error(error); return false; }
-  F.mias = data; return true;
+  F.mias = data; menuCitas(); return true;
 }
 
 // ---------- Pantalla del cliente ----------

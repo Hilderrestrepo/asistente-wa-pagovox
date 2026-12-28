@@ -50,7 +50,7 @@ function porTope(e, a) {
 
 const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
-  ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos']]],
+  ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos'], ['citas', 'Citas', 'panel.html#citas']]],
   ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
   ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['funciones', 'Funciones', 'configuracion.html#funciones'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['archivos', 'Videos y archivos', 'configuracion.html#archivos'], ['ignorados', 'A quiénes no contesta', 'configuracion.html#ignorados'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
 ];
@@ -58,7 +58,7 @@ function pintarMenu(actual) {
   $('#menu').className = 'nav';
   $('#menu').innerHTML = `<div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="abrir-menu" data-menu aria-expanded="false" aria-controls="secciones">Menú</button></div>
     <div id="estadoBot" hidden></div>
-    <div class="sec" id="secciones">${MENU.map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}">${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-instalar hidden></button><button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
+    <div class="sec" id="secciones">${MENU.map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-instalar hidden></button><button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
     <div class="pie"><p id="negocio"></p><button type="button" data-instalar hidden></button><button type="button" data-salir>Cerrar sesión</button></div>`;
   marcarMenu(actual); pintarInstalar();
 }
@@ -95,6 +95,7 @@ async function abrirSesion() {
   pintarBot(agente);
   if (typeof empezarTimbre === 'function') empezarTimbre(agente);
   if (typeof empezarUso === 'function') empezarUso();
+  if (typeof cargarFunciones === 'function') cargarFunciones();
   return { usuario, agente };
 }
 
