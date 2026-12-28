@@ -11,7 +11,7 @@ async function pedirCobro(cuerpo) {
 const pedirQueEscriban = () => U.cuenta.pidio_plan ? `<p class="sub">Ya nos pediste que te escribamos, ${cuando(U.cuenta.pidio_plan)}</p>` : '<button type="button" class="claro" data-pedirplan>Prefiero que me escriban</button><p class="mensaje error" role="alert"></p>';
 const cerrarCobro = '<button type="button" class="claro" data-bot="cerrar">Cerrar</button>';
 function pintarCobro() {
-  const c = COBRO, d = c.deuda ? `<p class="sub">Tu plan, ${pesos(c.precio)}, más ${pesos(c.deuda)} de paquetes.</p>` : '';
+  const c = COBRO, d = `<p class="sub">Plan ${escapar(c.nombrePlan || '')}: ${pesos(c.precio)}${c.deuda ? `, más ${pesos(c.deuda)} de paquetes` : ''}.</p>`;
   dialogoBot(`<div class="cobro"><h2>Paga exactamente ${pesos(c.valor)}</h2>${d}<p>Los últimos pesos nos dicen que el pago es tuyo. No lo redondees.</p>
     <img src="data:image/png;base64,${escapar(c.imagen)}" alt="QR para pagar ${pesos(c.valor)}">
     <dl><div><dt>Llave</dt><dd>${escapar(c.llave)}</dd><button type="button" class="claro" data-copiarcobro="llave">Copiar</button></div><div><dt>Valor</dt><dd>${pesos(c.valor)}</dd><button type="button" class="claro" data-copiarcobro="valor">Copiar</button></div></dl>
@@ -35,20 +35,41 @@ async function mirarCobro() {
   if (COBRO === c && abierto()) relojCobro = setTimeout(mirarCobro, 5000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) mirarCobro(); });
+// Primero escoge Básico o Pro; con el que escoja se crea el QR.
+let PLANES = null, planEscogido = null;
+function pintarPlanes() {
+  const { planes, deuda } = PLANES;
+  const tarjeta = (p) => p.mensajes > GRATIS_META && !U.tarjeta ? `<small class="ocre">Para pasar de ${enMiles(GRATIS_META)} mensajes debes poner tu tarjeta en Meta.</small>` : '';
+  dialogoBot(`<h2>¿Qué plan quieres pagar?</h2>${deuda ? `<p class="sub">A cualquiera se le suman ${pesos(deuda)} de paquetes.</p>` : ''}
+    <div class="planes-pago">${planes.map((p) => `<button type="button" class="claro" data-escogerplan="${escapar(p.clave)}"${p.permitido ? '' : ' disabled'}>
+      <b>${escapar(p.nombre)}${p.actual ? ' <em>el tuyo</em>' : ''}</b><span>${pesos(p.precio)} al mes, ${enMiles(p.mensajes)} mensajes</span>
+      <small>${p.funciones.map(escapar).join(' · ')}</small>${tarjeta(p)}${p.permitido ? '' : '<small>Disponible cuando se venza tu plan.</small>'}</button>`).join('')}</div>
+    <div class="botones">${cerrarCobro}</div>`);
+}
 async function abrirCobro() {
-  COBRO = null;
+  COBRO = null; planEscogido = null;
+  dialogoBot(`<h2>Pagar mi plan</h2><p class="sub" role="status" style="margin:10px 0 14px">Cargando los planes…</p><div class="botones">${cerrarCobro}</div>`);
+  const { data, error } = await cliente.rpc('planes_para_pagar');
+  if (!$('#dlgBot').open) return;
+  if (error || !data) { console.error(error); return dialogoBot(`<h2>No se pudieron cargar los planes</h2><p class="error" style="margin:10px 0 14px">Revisa tu internet e inténtalo otra vez.</p><div class="botones"><button type="button" data-pagarplan>Intentar otra vez</button>${cerrarCobro}</div>`); }
+  PLANES = data; pintarPlanes();
+}
+async function crearCobro(plan) {
+  COBRO = null; planEscogido = plan;
   dialogoBot(`<h2>Pagar mi plan</h2><p class="sub" role="status" style="margin:10px 0 14px">Creando tu QR…</p><div class="botones">${cerrarCobro}</div>`);
   try {
-    const c = await pedirCobro({ accion: 'crear' });
+    const c = await pedirCobro({ accion: 'crear', plan });
     if (!$('#dlgBot').open) return;
+    c.nombrePlan = PLANES.planes.find((p) => p.clave === c.plan)?.nombre;
     COBRO = c; pintarCobro(); relojCobro = setTimeout(mirarCobro, 5000);
   } catch (e) {
     console.error(e); if (!$('#dlgBot').open) return;
-    dialogoBot(`<h2>No se pudo crear el QR</h2><p class="error" style="margin:10px 0 14px">${escapar(e.amable || 'Revisa tu internet e inténtalo otra vez.')}</p><div class="botones"><button type="button" data-pagarplan>Intentar otra vez</button>${cerrarCobro}</div>`);
+    dialogoBot(`<h2>No se pudo crear el QR</h2><p class="error" style="margin:10px 0 14px">${escapar(e.amable || 'Revisa tu internet e inténtalo otra vez.')}</p><div class="botones"><button type="button" data-escogerplan="${escapar(planEscogido)}">Intentar otra vez</button>${cerrarCobro}</div>`);
   }
 }
 document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-pagarplan]')) return abrirCobro();
+  const p = e.target.closest('[data-escogerplan]'); if (p) return crearCobro(p.dataset.escogerplan);
   const b = e.target.closest('[data-copiarcobro]'); if (!b || !COBRO) return;
   // El valor se copia sin puntos, como lo piden los bancos.
   try { await navigator.clipboard.writeText(String(COBRO[b.dataset.copiarcobro])); b.textContent = 'Copiado'; } catch (_) { b.textContent = 'No se pudo'; }
