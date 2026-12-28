@@ -51,7 +51,7 @@ function verChats() {
   const sin = (c) => c.autor === 'cliente', nSin = l.filter(sin).length;
   if (E.f.chats) l = l.filter(sin);
   const g = [['Te necesitan a ti', l.filter(urge), 'rojo', 'urge'], ['Los atiendes tú', l.filter((c) => !urge(c) && enHumano(c)), '', ''], ['Los atiende el bot', l.filter((c) => !urge(c) && !enHumano(c)), '', '']];
-  const filas = g.filter((x) => x[1].length).map(([t, cs, col, cl]) => `<h2 class="g ${col}">${t}</h2>` + cs.map((c) => `<button type="button" class="fila ${cl}" data-chat="${c.id}" aria-pressed="${c.id === E.chat}"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(c))}</span><time>${cuando(c.enviado_en || c.ultima_actividad, true)}</time></span><span class="sub corta">${c.autor === 'bot' ? 'Bot: ' : c.autor === 'persona' ? 'Tú: ' : ''}${escapar(c.texto)}</span>${c.alerta ? `<span class="fuerte rojo">${escapar(c.alerta)}</span>` : ''}</span></button>`).join('')).join('');
+  const filas = g.filter((x) => x[1].length).map(([t, cs, col, cl]) => `<h2 class="g ${col}">${t}</h2>` + cs.map((c) => `<button type="button" class="fila ${cl}" data-chat="${c.id}" aria-pressed="${c.id === E.chat}"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(c))}</span><time>${cuando(c.enviado_en || c.ultima_actividad, true)}</time></span><span class="sub corta">${c.autor === 'bot' ? 'Bot: ' : c.autor === 'persona' ? 'Tú: ' : ''}${escapar(resumenMensaje(c.texto))}</span>${c.alerta ? `<span class="fuerte rojo">${escapar(c.alerta)}</span>` : ''}</span></button>`).join('')).join('');
   const vacio = E.chats.length ? `<p class="vacio">${E.f.chats && !E.busca ? 'No hay chats sin responder.' : 'Nadie coincide con esos filtros.'}</p>` : `<p class="vacio"><b>Todavía no hay chats</b>${E.agente.phone_number_id ? 'Cuando un cliente escriba, aparece aquí.' : 'Tu WhatsApp aún no está conectado. Conéctalo en <a href="configuracion.html">Mi agente</a>.'}</p>`;
   return `<section class="lista" aria-label="Lista de chats"><h1>Chats</h1><div class="busca"><label for="busca">Buscar</label><input id="busca" type="search" placeholder="Nombre o celular" value="${escapar(E.busca)}">${E.chats.length ? fichas('chats', E.f.chats, [['', 'Todos'], ['sin', 'Sin responder', nSin]], 'Filtro de chats') : ''}</div><div id="filas">${filas || vacio}</div></section>${verChat()}`;
 }
@@ -61,8 +61,7 @@ function verChat() {
   const h = enHumano(c), ped = E.pedidos.find((p) => p.conversacion_id === c.id);
   const estado = !h ? 'Lo atiende el bot' : c.pausa_hasta ? 'Bot en pausa hasta las ' + horaDe(c.pausa_hasta) : 'Lo atiendes tú. El bot está en pausa.';
   const ms = E.msgs.map((m) => {
-    const fotos = (m.adjuntos || []).filter((a) => a.media_id).map((a) => `<button type="button" class="texto ver" data-foto="${escapar(E.agente.id + '/' + a.media_id)}">Ver foto</button>`).join('');
-    return `<div class="m ${m.autor}"><div>${escapar(m.texto)}</div><small>${{ cliente: 'Cliente', bot: 'Bot', persona: 'Tú' }[m.autor]}, ${cuando(m.enviado_en)}</small>${fotos}</div>`;
+    return `<div class="m ${m.autor}"><div>${dentroDelMensaje(m)}</div><small>${{ cliente: 'Cliente', bot: 'Bot', persona: 'Tú' }[m.autor]}, ${cuando(m.enviado_en)}</small></div>`;
   }).join('');
   const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`
     : !h ? '<p class="sub">El bot responde este chat. Para escribir tú, pulsa <b>Tomar el chat</b>.</p>'
@@ -151,7 +150,7 @@ function pintar(alFinal) {
   if (yl && $('.lista')) $('.lista').scrollTop = yl;
   if (yd && !alFinal && $('.det')) $('.det').scrollTop = yd;
   if (foco && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) { const n = $('#' + foco); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(...sel); } catch (_) { /* no aplica */ } } }
-  miniaturas();
+  miniaturas(); pintarAudios();
 }
 const enlaces = {};
 async function enlaceFoto(ruta) {
@@ -164,8 +163,8 @@ async function enlaceFoto(ruta) {
 function miniaturas() {
   document.querySelectorAll('button.foto').forEach(async (b) => {
     const u = await enlaceFoto(b.dataset.foto);
-    if (!u) return;
-    const i = new Image(); i.alt = ''; i.onload = () => b.replaceChildren(i); i.src = u;
+    if (!u) { if (b.classList.contains('en-chat')) b.textContent = 'La foto no está guardada'; return; }
+    const i = new Image(); i.alt = ''; i.onload = () => { const m = $('#msgs'); b.replaceChildren(i); if (m && alFondoChat && m.contains(b)) m.scrollTop = m.scrollHeight; }; i.src = u;
   });
 }
 
