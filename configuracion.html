@@ -80,6 +80,7 @@
     <div id="zonaTimbre"><p class="sub">Revisando…</p></div>
   </div>
 
+  <div class="tarjeta" data-seccion="archivos"><div id="zonaArchivos"><p class="sub">Cargando…</p></div></div>
   <div class="tarjeta" data-seccion="ignorados"><div id="zonaIgnorados"><p class="sub">Cargando…</p></div></div>
   <div data-seccion="plan" id="zonaPlan"></div>
   <div data-seccion="negocios" id="zonaNegocios"></div>
@@ -110,6 +111,7 @@
 <script src="conexion.js"></script>
 <script src="plan.js"></script>
 <script src="ignorados.js"></script>
+<script src="archivos.js"></script>
 <script>
 
   let usuario = null;
@@ -129,6 +131,7 @@
     seguimiento: ['Seguimiento', 'Si un cliente pide una cotización y no contesta, el bot le vuelve a escribir.'],
     timbre: ['Timbre', 'Te avisa cuando un cliente necesita que lo atienda una persona.'],
     conexion: ['Conexión de WhatsApp', 'El número donde atiende el bot y a quién le responde.'],
+    archivos: ['Videos y archivos', 'El bot se los envía a tus clientes cuando se cumple lo que escribas en cada uno.'],
     ignorados: ['A quiénes no contesta', 'Tu familia, tus empleados y tus proveedores. El bot nunca les responde.'],
     plan: ['Mi plan', 'Los mensajes que salen por el asistente cada mes y lo que cobra Meta.'],
     negocios: ['Negocios', 'Todos los que usan el asistente. Solo tú ves esta pantalla.'],
@@ -164,7 +167,7 @@
     document.getElementById('prompt').value = agente.prompt || '';
     document.getElementById('estilo').value = agente.reglas_estilo || '';
     contarLetras();
-    await Promise.all([cargarConexion(), cargarProductos(), cargarMemorias(), cargarHorario(), cargarIgnorados()]);
+    await Promise.all([cargarConexion(), cargarProductos(), cargarMemorias(), cargarHorario(), cargarIgnorados(), cargarArchivos()]);
   }
 
   document.getElementById('formAgente').addEventListener('submit', async (e) => {
