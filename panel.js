@@ -24,7 +24,7 @@ async function traer() {
 }
 async function traerMensajes() {
   const id = E.chat;
-  const m = fallo(await cliente.from('mensajes').select('id,autor,texto,adjuntos,enviado_en').eq('conversacion_id', id).order('enviado_en', { ascending: false }).limit(150));
+  const m = fallo(await cliente.from('mensajes').select('id,autor,texto,adjuntos,enviado_en,leyendo').eq('conversacion_id', id).order('enviado_en', { ascending: false }).limit(150));
   if (id === E.chat) E.msgs = m.reverse();
 }
 
