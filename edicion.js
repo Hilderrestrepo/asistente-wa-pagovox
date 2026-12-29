@@ -85,7 +85,7 @@ async function guardarProducto() {
     const rutas = {};
     for (const [k, b] of Object.entries(ed.fotos)) {
       if (k !== 'g' && !filas.some((f) => f.i === k)) continue;
-      viejas.push(rutas[k] = b ? await subirFoto(b) : null, k === 'g' ? g && fotoGeneral(g) : ed.ps[k]?.foto);
+      viejas.push(rutas[k] = b ? b.ruta || await subirFoto(b) : null, k === 'g' ? g && fotoGeneral(g) : ed.ps[k]?.foto);
     }
     const catAntes = ed.ps[0].categoria_oficial || null;
     for (const f of filas) {
