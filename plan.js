@@ -209,10 +209,11 @@ document.addEventListener('click', (e) => {
   const { cuenta, valor, negocio } = b.dataset; b.disabled = true;
   ajustarNegocio(negocio, cuenta, valor, { mes: 'Listo, tiene 1 mes más.', dias: 'Listo, tiene 3 días más.', prueba: 'Listo, tiene otra prueba.', desactivado: valor === 'si' ? 'Desactivado. El bot ya no contesta.' : 'Activado otra vez.', cobra: valor === 'si' ? 'Listo, ya tiene cobro.' : 'Listo, quedó sin cobro.' }[cuenta]);
 });
-let ADI = {};
+let ADI = {}, DIAS_PV = {};
 async function cargarNegocios() {
   const z = $('#zonaNegocios'); if (!z) return;
   const [{ data, error }, salud, adi] = await Promise.all([cliente.rpc('uso_negocios', mesNeg ? { p_mes: mesNeg } : {}), cliente.rpc('salud_sistema'), cliente.rpc('admin_adicionales')]);
+  const pv = await cliente.rpc('admin_dias_pagovox'); if (pv.error) console.error(pv.error); DIAS_PV = pv.data || {};
   if (adi.error) console.error(adi.error); ADI = adi.data || {};
   if (salud.error) console.error(salud.error);
   if (error) { console.error(error); z.innerHTML = '<div class="tarjeta"><p class="error">No se pudo cargar.</p></div>'; return; }
@@ -267,6 +268,7 @@ function formaLicencia(n) {
   const l = n.pagovox;
   return `<form class="precio-negocio" data-licencia="${n.id}"><label for="li_${n.id}">Licencia de PagoVox</label>
     ${l ? `<p class="fuerte ${l.activa ? 'verde' : 'ocre'}">Licencia ${l.licencia}${l.nombre ? ', ' + escapar(l.nombre) : ''}</p><p class="sub">${escapar(l.correo || '')}. ${l.activa ? 'Los comprobantes se confirman solos.' : 'En pausa: va con el plan Pro (o como adicional) al día.'}</p>` : '<p class="sub">Con ella, el bot confirma solo si llegó la plata. Va con el plan Pro.</p>'}
+    ${DIAS_PV[n.id] ? `<p class="nota">Pagó Pro y falta sumarle ${DIAS_PV[n.id] * 30} días de PagoVox. ${l ? 'Se vuelve a intentar solo.' : 'Une aquí su licencia y se le suman.'}</p>` : ''}
     <input id="li_${n.id}" name="licencia" inputmode="numeric" autocomplete="off" placeholder="${l ? 'Otro número, si la vas a cambiar' : 'Ej.: 11'}"><div class="botones"><button type="submit">Buscar licencia</button>${l ? `<button type="button" class="claro rojo" data-quitarlicencia="${n.id}">Quitar</button>` : ''}</div><div class="mensaje" role="status"></div></form>`;
 }
 document.addEventListener('submit', async (e) => {
