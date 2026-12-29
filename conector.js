@@ -20,8 +20,13 @@ async function pintarConector(cambio) {
     <label for="urlConector">Dirección del conector</label>
     <input id="urlConector" readonly value="${escapar(c.url)}">
     <button type="button" data-copiar-conector>Copiar dirección</button>
-    <details class="guia"><summary>Cómo conectarlo en Claude</summary><ol><li>Entra a claude.ai y abre <b>Configuración</b>, luego <b>Conectores</b>.</li><li>Toca <b>Agregar conector personalizado</b>.</li><li>Ponle el nombre <b>Mi asistente</b> y pega la dirección.</li><li>Toca <b>Conectar</b>, entra con tu cuenta del asistente y toca <b>Permitir</b>.</li></ol></details>
-    <details class="guia"><summary>Cómo conectarlo en ChatGPT</summary><ol><li>En chatgpt.com abre <b>Configuración</b>, luego <b>Aplicaciones</b> o <b>Conectores</b>.</li><li>Crea uno nuevo (puede pedirte activar el <b>modo desarrollador</b>).</li><li>Pega la dirección y escoge ingreso con <b>OAuth</b>.</li><li>Entra con tu cuenta del asistente y toca <b>Permitir</b>.</li></ol></details>
+    <h2>Claude</h2>
+    <p><a class="boton-ia" target="_blank" rel="noopener" href="https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent('Mi asistente')}&connectorUrl=${encodeURIComponent(c.url)}">Abrir en Claude</a></p>
+    <ol><li>Se abre con el nombre y la dirección ya puestos. Toca <b>Agregar</b>.</li><li>Toca <b>Conectar</b>, entra con tu cuenta del asistente y toca <b>Permitir</b>.</li></ol>
+    <h2>ChatGPT</h2>
+    <p><a class="boton-ia" target="_blank" rel="noopener" href="https://chatgpt.com/plugins" data-copiar-conector>Copiar dirección y abrir ChatGPT</a></p>
+    <ol><li>Toca <b>+</b> y luego <b>Add custom MCP server</b> (agregar servidor MCP).</li><li>Ponle <b>Mi asistente</b>, pega la dirección y escoge <b>OAuth</b>.</li><li>Entra con tu cuenta del asistente y toca <b>Permitir</b>.</li></ol>
+    <p class="sub">En ChatGPT se agrega desde la página, no desde la aplicación; lo más fácil es en un computador. Según tu plan de ChatGPT, puede que no aparezca la opción o que solo deje consultar.</p>
     <p class="sub">Lo que tu IA pueda hacer depende también del plan que tengas con ella. Los nombres de esos botones pueden cambiar.</p>
     <h2>Conectados</h2>
     ${c.accesos.length ? c.accesos.map((a) => `<div class="conectado"><b>${escapar(a.app)}</b><p class="sub">Desde ${escapar(a.creado)}${a.usado ? ' · último uso ' + escapar(a.usado) : ' · todavía no se ha usado'}</p>
