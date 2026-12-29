@@ -11,7 +11,7 @@ async function pedirCobro(cuerpo) {
 const pedirQueEscriban = () => U.cuenta.pidio_plan ? `<p class="sub">Ya nos pediste que te escribamos, ${cuando(U.cuenta.pidio_plan)}</p>` : '<button type="button" class="claro" data-pedirplan>Prefiero que me escriban</button><p class="mensaje error" role="alert"></p>';
 const cerrarCobro = '<button type="button" class="claro" data-bot="cerrar">Cerrar</button>';
 function pintarCobro() {
-  const c = COBRO, d = `<p class="sub">Plan ${escapar(c.nombrePlan || '')}: ${pesos(c.precio)}${c.deuda ? `, más ${pesos(c.deuda)} de paquetes` : ''}.</p>`;
+  const c = COBRO, d = `<p class="sub">Plan ${escapar(c.nombrePlan || '')}: ${pesos(c.precio)}${c.extras ? `, más ${pesos(c.extras)} de adicionales` : ''}${c.deuda ? `, más ${pesos(c.deuda)} de paquetes` : ''}.</p>`;
   dialogoBot(`<div class="cobro"><h2>Paga exactamente ${pesos(c.valor)}</h2>${d}<p>Los últimos pesos nos dicen que el pago es tuyo. No lo redondees.</p>
     <img src="data:image/png;base64,${escapar(c.imagen)}" alt="QR para pagar ${pesos(c.valor)}">
     <dl><div><dt>Llave</dt><dd>${escapar(c.llave)}</dd><button type="button" class="claro" data-copiarcobro="llave">Copiar</button></div><div><dt>Valor</dt><dd>${pesos(c.valor)}</dd><button type="button" class="claro" data-copiarcobro="valor">Copiar</button></div></dl>
@@ -42,7 +42,8 @@ function pintarPlanes() {
   const tarjeta = (p) => p.mensajes > GRATIS_META && !U.tarjeta ? `<small class="ocre">Para pasar de ${enMiles(GRATIS_META)} mensajes debes poner tu tarjeta en Meta.</small>` : '';
   dialogoBot(`<h2>¿Qué plan quieres pagar?</h2>${deuda ? `<p class="sub">A cualquiera se le suman ${pesos(deuda)} de paquetes.</p>` : ''}
     <div class="planes-pago">${planes.map((p) => `<button type="button" class="claro" data-escogerplan="${escapar(p.clave)}"${p.permitido ? '' : ' disabled'}>
-      <b>${escapar(p.nombre)}${p.actual ? ' <em>el tuyo</em>' : ''}</b><span>${pesos(p.precio)} al mes, ${enMiles(p.mensajes)} mensajes</span>
+      <b>${escapar(p.nombre)}${p.actual ? ' <em>el tuyo</em>' : ''}</b><span>${pesos(p.precio + (p.extras?.total || 0))} al mes, ${enMiles(p.mensajes)} mensajes</span>
+      ${p.extras?.total ? `<small>Incluye tus adicionales: ${p.extras.lista.map((x) => `${escapar(x.nombre)} ${pesos(x.precio)}`).join(', ')}</small>` : ''}${p.convierte ? `<small class="ocre">Lo que te queda pasa a ${p.convierte.dias} días de ${escapar(p.nombre)}. Si pagas hoy, vas hasta el ${fechaDe(p.convierte.hasta)}.</small>` : ''}
       <small>${p.funciones.map(escapar).join(' · ')}</small>${tarjeta(p)}${p.permitido ? '' : '<small>Disponible cuando se venza tu plan.</small>'}</button>`).join('')}</div>
     <div class="botones">${cerrarCobro}</div>`);
 }
@@ -60,7 +61,8 @@ async function crearCobro(plan) {
   try {
     const c = await pedirCobro({ accion: 'crear', plan });
     if (!$('#dlgBot').open) return;
-    c.nombrePlan = PLANES.planes.find((p) => p.clave === c.plan)?.nombre;
+    const escogido = PLANES.planes.find((p) => p.clave === c.plan);
+    c.nombrePlan = escogido?.nombre; c.extras = escogido?.extras?.total || 0;
     COBRO = c; pintarCobro(); relojCobro = setTimeout(mirarCobro, 5000);
   } catch (e) {
     console.error(e); if (!$('#dlgBot').open) return;

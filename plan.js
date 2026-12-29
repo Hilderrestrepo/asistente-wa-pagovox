@@ -18,7 +18,7 @@ const graciaDe = (c) => new Date(new Date(c.pagado_hasta).getTime() + 2 * 864e5)
 const cuentaInactiva = () => U?.cuenta?.estado === 'inactivo';
 const enPrueba = () => !!U?.cuenta && U.cobra && !U.cuenta.pagado_hasta;
 const botonPlan = (t) => conQr() ? `<div class="botones"><button type="button" data-pagarplan>Pagar mi plan</button>${pedirQueEscriban()}</div>` : U.cuenta.pidio_plan ? `<p class="nota"><b>Ya recibimos tu solicitud</b>, ${cuando(U.cuenta.pidio_plan)} Te escribimos para activar tu plan.</p>` : `<button type="button" data-pedirplan>${t}</button><p class="mensaje error" role="alert"></p>`;
-const planYPrecio = () => { const p = U.plan; return !p ? '' : `<p class="sub">Plan ${escapar(p.nombre)}: ${enMiles(p.mensajes)} mensajes al mes por <b>${pesos(p.precio)}</b>.${p.hasta ? ` Ese precio va hasta el ${fechaDe(p.hasta)}; después son ${pesos(p.normal)}.` : ''}</p>`; };
+const planYPrecio = () => { const p = U.plan; return !p ? '' : `<p class="sub">Plan ${escapar(p.nombre)}: ${enMiles(p.mensajes)} mensajes al mes por <b>${pesos(p.precio)}</b>.${p.extras?.total ? ` Más tus adicionales (${p.extras.lista.map((x) => escapar(x.nombre)).join(', ')}): <b>${pesos(p.extras.total)}</b>.` : ''}${p.hasta ? ` Ese precio va hasta el ${fechaDe(p.hasta)}; después son ${pesos(p.normal)}.` : ''}</p>`; };
 function tarjetaCuenta() {
   const c = U?.cuenta; if (!c || c.estado === 'siempre') return '';
   const caja = (clase, titulo, texto, mas = '', precio = true) => `<section class="tarjeta cuenta ${clase}"><h2>${titulo}</h2><p>${texto}</p>${precio ? planYPrecio() : ''}${mas}</section>`;
@@ -209,9 +209,11 @@ document.addEventListener('click', (e) => {
   const { cuenta, valor, negocio } = b.dataset; b.disabled = true;
   ajustarNegocio(negocio, cuenta, valor, { mes: 'Listo, tiene 1 mes más.', dias: 'Listo, tiene 3 días más.', prueba: 'Listo, tiene otra prueba.', desactivado: valor === 'si' ? 'Desactivado. El bot ya no contesta.' : 'Activado otra vez.', cobra: valor === 'si' ? 'Listo, ya tiene cobro.' : 'Listo, quedó sin cobro.' }[cuenta]);
 });
+let ADI = {};
 async function cargarNegocios() {
   const z = $('#zonaNegocios'); if (!z) return;
-  const [{ data, error }, salud] = await Promise.all([cliente.rpc('uso_negocios', mesNeg ? { p_mes: mesNeg } : {}), cliente.rpc('salud_sistema')]);
+  const [{ data, error }, salud, adi] = await Promise.all([cliente.rpc('uso_negocios', mesNeg ? { p_mes: mesNeg } : {}), cliente.rpc('salud_sistema'), cliente.rpc('admin_adicionales')]);
+  if (adi.error) console.error(adi.error); ADI = adi.data || {};
   if (salud.error) console.error(salud.error);
   if (error) { console.error(error); z.innerHTML = '<div class="tarjeta"><p class="error">No se pudo cargar.</p></div>'; return; }
   NEG = data; const d = NEG.dolar, ns = NEG.negocios, suma = (k) => ns.reduce((s, n) => s + Number(n[k]), 0);
@@ -219,12 +221,13 @@ async function cargarNegocios() {
   const teDeben = ns.reduce((s, n) => s + n.compras.filter((c) => !c.pagado_en).reduce((x, c) => x + c.precio, 0), 0);
   const letras = (n) => n.tamano.prompt + n.tamano.estilo + n.tamano.saber + n.tamano.catalogo;
   const tope = (n) => { const v = n.tamano.tope_productos; return `<select data-ajuste="productos" data-negocio="${n.id}" aria-label="Tope de productos de ${escapar(n.negocio)}">${[...new Set([1500, 2000, v])].sort((a, b) => a - b).map((x) => `<option value="${x}"${x === v ? ' selected' : ''}>${enMiles(x)}</option>`).join('')}</select>`; };
-  const ficha = (n) => { const r = n.ia_respuestas + n.ia_pruebas, l = letras(n), e = resumenNegocio(n), ia = n.ia_usd * d, paga = ['activo', 'por_vencer', 'vencido'].includes(n.cuenta.estado); return `<details class="tarjeta negocio" data-ficha="${n.id}"${NF.abierto === n.id ? ' open' : ''}><summary><span><b>${n.id_cliente} · ${escapar(n.negocio)}</b><small>${escapar(n.numero ? telBonito(n.numero) : n.correo || 'Sin correo')}</small></span><span class="der"><b class="${e[0]}">${e[1]}</b><small>${n.cobra ? `${escapar(n.plan.nombre)}, ${pesos(n.plan.precio)}${n.plan.precio !== n.plan.normal ? ' especial' : ''}` : 'Sin cobro'}</small></span></summary>
+  const ficha = (n) => { const r = n.ia_respuestas + n.ia_pruebas, l = letras(n), e = resumenNegocio(n), ia = n.ia_usd * d, paga = ['activo', 'por_vencer', 'vencido'].includes(n.cuenta.estado); return `<details class="tarjeta negocio" data-ficha="${n.id}"${NF.abierto === n.id ? ' open' : ''}><summary><span><b>${n.id_cliente} · ${escapar(n.negocio)}</b><small>${escapar(n.numero ? telBonito(n.numero) : n.correo || 'Sin correo')}</small></span><span class="der"><b class="${e[0]}">${e[1]}</b><small>${n.cobra ? `${escapar(n.plan.nombre)}, ${pesos(n.plan.precio + (n.plan.extras?.total || 0))}${n.plan.precio !== n.plan.normal ? ' especial' : ''}` : 'Sin cobro'}</small></span></summary>
       <p class="sub">${n.dueno ? escapar(n.dueno) + ', ' : ''}${escapar(n.correo || 'Sin correo')}</p><p class="sub">${n.numero ? telBonito(n.numero) + ', ' : ''}${modo(n)}${n.cobra ? '' : '. Sin tope ni cobro'}</p>${estadoNegocio(n)}
       ${n.compras.filter((c) => !c.pagado_en).map((c) => `<div class="nota deuda"><p><b>Te debe ${pesos(c.precio)}</b><br>Paquete de ${enMiles(c.mensajes)}, ${cuando(c.pedido_en)}</p><button type="button" data-pagado="${c.id}" data-negocio="${n.id}">Ya me pagó</button></div>`).join('')}
       ${formaLicencia(n)}
       ${n.cobra ? formaPrecio(n) : n.especial?.nota ? `<p class="sub">${escapar(n.especial.nota)}</p>` : ''}
-      <table class="tabla-uso"><tbody>${paga ? `<tr><th scope="row">Te queda en ${mesDe(NEG.mes)}<small>Paga ${pesos(n.plan.precio)} y la IA va en ${pesos(ia)}, sin contar audios</small></th><td class="der"><b class="${n.plan.precio - ia < 0 ? 'rojo' : 'verde'}">${n.plan.precio - ia < 0 ? '-' : ''}${pesos(Math.abs(n.plan.precio - ia))}</b></td></tr>` : ''}
+      ${n.cobra ? formaAdicionales(n) : ''}
+      <table class="tabla-uso"><tbody>${paga ? `<tr><th scope="row">Te queda en ${mesDe(NEG.mes)}<small>Paga ${pesos(n.plan.precio + (n.plan.extras?.total || 0))} y la IA va en ${pesos(ia)}, sin contar audios</small></th><td class="der"><b class="${n.plan.precio + (n.plan.extras?.total || 0) - ia < 0 ? 'rojo' : 'verde'}">${n.plan.precio + (n.plan.extras?.total || 0) - ia < 0 ? '-' : ''}${pesos(Math.abs(n.plan.precio + (n.plan.extras?.total || 0) - ia))}</b></td></tr>` : ''}
       <tr><th scope="row">Mensajes<small>${enMiles(n.bot)} del bot, ${enMiles(n.panel)} del panel${n.de_paquete ? `, ${enMiles(n.de_paquete)} salieron de paquetes` : ''}</small></th><td class="der">${enMiles(n.enviados)}</td></tr>
       ${n.cobra ? `<tr><th scope="row">Guardados en paquetes</th><td class="der">${enMiles(n.saldo)}</td></tr><tr><th scope="row">Tarjeta en Meta</th><td class="der">${n.tarjeta ? 'Sí' : 'No'}</td></tr>` : ''}
       <tr><th scope="row">Plantillas</th><td class="der">${enMiles(n.pl_marketing)} marketing, ${enMiles(n.pl_utilidad)} utilidad</td></tr><tr><th scope="row">Audios</th><td class="der">${enMiles(n.audios)}</td></tr>
@@ -263,7 +266,7 @@ const leerPesos = (t) => { const x = t.replace(/[$\s]/g, ''); return /^\d{1,3}([
 function formaLicencia(n) {
   const l = n.pagovox;
   return `<form class="precio-negocio" data-licencia="${n.id}"><label for="li_${n.id}">Licencia de PagoVox</label>
-    ${l ? `<p class="fuerte ${l.activa ? 'verde' : 'ocre'}">Licencia ${l.licencia}${l.nombre ? ', ' + escapar(l.nombre) : ''}</p><p class="sub">${escapar(l.correo || '')}. ${l.activa ? 'Los comprobantes se confirman solos.' : 'En pausa: solo funciona con el plan Pro al día.'}</p>` : '<p class="sub">Con ella, el bot confirma solo si llegó la plata. Va con el plan Pro.</p>'}
+    ${l ? `<p class="fuerte ${l.activa ? 'verde' : 'ocre'}">Licencia ${l.licencia}${l.nombre ? ', ' + escapar(l.nombre) : ''}</p><p class="sub">${escapar(l.correo || '')}. ${l.activa ? 'Los comprobantes se confirman solos.' : 'En pausa: va con el plan Pro (o como adicional) al día.'}</p>` : '<p class="sub">Con ella, el bot confirma solo si llegó la plata. Va con el plan Pro.</p>'}
     <input id="li_${n.id}" name="licencia" inputmode="numeric" autocomplete="off" placeholder="${l ? 'Otro número, si la vas a cambiar' : 'Ej.: 11'}"><div class="botones"><button type="submit">Buscar licencia</button>${l ? `<button type="button" class="claro rojo" data-quitarlicencia="${n.id}">Quitar</button>` : ''}</div><div class="mensaje" role="status"></div></form>`;
 }
 document.addEventListener('submit', async (e) => {
@@ -288,6 +291,28 @@ document.addEventListener('click', async (e) => {
   b.disabled = true;
   try { await pedirCobro({ accion: 'licencia', agente: b.dataset.quitarlicencia, licencia: null }); avisar('Listo. Los comprobantes se revisan a mano.'); await cargarNegocios(); }
   catch (x) { console.error(x); b.disabled = false; avisar(x.amable || 'No se pudo quitar. Inténtalo otra vez.', true); }
+});
+// Funciones sueltas que el plan no trae, con su valor al mes.
+function formaAdicionales(n) {
+  const l = ADI[n.id] || [];
+  if (!l.length) return '';
+  return `<div class="precio-negocio adicionales"><h3>Adicionales</h3><p class="sub">Solo para este negocio. El valor se suma a su pago de cada mes; en $0 es cortesía.</p>
+    ${l.map((x) => `<form data-adicional="${n.id}" data-clave="${x.clave}"><label for="ad_${n.id}_${x.clave}">${escapar(x.nombre)}${x.puesto ? ` <em class="verde">Activo</em>` : ''}</label>
+      <div><input id="ad_${n.id}_${x.clave}" name="precio" inputmode="numeric" autocomplete="off" placeholder="Valor al mes" value="${x.puesto ? enMiles(x.precio) : ''}"><button type="submit" class="claro">${x.puesto ? 'Guardar' : 'Activar'}</button>${x.puesto ? '<button type="button" class="claro rojo" data-quitaradicional>Quitar</button>' : ''}</div></form>`).join('')}<p class="mensaje" role="status"></p></div>`;
+}
+async function ponerAdicional(f, si) {
+  const m = f.closest('.adicionales').querySelector('.mensaje'), decir = (t) => { m.textContent = t; m.className = 'mensaje error'; };
+  const escrito = f.precio.value.trim(), v = escrito ? leerPesos(escrito) : null;
+  if (si && !(v >= 0 && v <= 5000000)) return decir('Escribe el valor al mes. Si es cortesía, escribe 0.');
+  const { error } = await cliente.rpc('admin_adicionales', { p_agente: f.dataset.adicional, p_clave: f.dataset.clave, p_si: si, p_precio: si ? v : 0 });
+  if (error) { console.error(error); return decir('No se pudo guardar. Inténtalo otra vez.'); }
+  avisar(si ? `Adicional activo: ${pesos(v)} al mes.` : 'Adicional quitado.'); await cargarNegocios(); cargarUso();
+}
+document.addEventListener('submit', (e) => { if (!e.target.dataset?.adicional) return; e.preventDefault(); ponerAdicional(e.target, true); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-quitaradicional]'); if (!b) return;
+  if (b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = '¿Seguro? Sí, quitar'; return; }
+  ponerAdicional(b.closest('form'), false);
 });
 function formaPrecio(n) {
   const x = n.especial || {}, vencio = x.precio && x.hasta && new Date(x.hasta) < Date.now(), v = vencio ? null : x.precio, dura = v && x.hasta ? 'igual' : 'siempre';
