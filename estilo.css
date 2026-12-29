@@ -155,7 +155,7 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 .resumen-dia .sumas p { margin: 6px 0 0; }
 @media (max-width: 520px) { .pasos button:first-child:nth-last-child(4), .pasos button:first-child:nth-last-child(4) ~ button { flex-basis: 40%; } }
 .cab-citas,.mes{display:flex;justify-content:space-between;align-items:center;gap:12px}.calendario{padding:14px}.mes h2::first-letter,.dia-visto::first-letter{text-transform:uppercase}
-.rejilla{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;text-align:center}.rejilla b{font-size:12px;color:var(--gris)}
+.calendario .rejilla{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;text-align:center}.calendario .rejilla b{font-size:12px;color:var(--gris)}
 .celda{position:relative;min-height:46px;padding:0;background:#fff;color:var(--tinta);border:1px solid var(--linea);font-weight:600}.celda.hoy{border:2px solid var(--amarillo)}.celda[aria-pressed=true]{background:var(--tinta);color:#fff}.celda i{display:block;font-style:normal;font-size:11px;font-weight:700;color:var(--azul);line-height:1}.celda[aria-pressed=true] i{color:var(--amarillo)}
 .servicios{padding:18px 20px}.servicios ul{list-style:none;margin:10px 0 0;padding:0}.servicios li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #e6e8f0}
 .servicios form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.servicios form .ancho{flex:1 1 200px}
