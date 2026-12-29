@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asistente WA PagoVox - Conectar tu IA</title>
+<meta name="theme-color" content="#121a3e">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="logo-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main><div class="hoja conf permiso"><h1>Conectar tu IA</h1><div class="tarjeta" id="zona"><p>Cargando…</p></div></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comun.js"></script>
+<script src="conector.js"></script>
+<script>
+  // La pantalla no se puede abrir dentro de otra página: nadie puede hacer tocar "Permitir" sin verlo.
+  if (top !== self) document.body.textContent = 'Abre este enlace directamente.';
+  const pedido = Object.fromEntries(new URLSearchParams(location.search));
+  const zona = $('#zona');
+  const fallo = (t) => { zona.innerHTML = `<p class="error">${escapar(t)}</p><p><a href="panel.html">Ir a mi panel</a></p>`; };
+
+  async function empezar() {
+    if (top !== self) return;
+    if (!pedido.client_id) return fallo('Este enlace se abre desde tu IA, al agregar el conector.');
+    const { data } = await cliente.auth.getSession();
+    if (!data.session) {
+      // Se guarda el pedido para volver aquí apenas entre (también si entra con Google).
+      localStorage.setItem('conectorPendiente', JSON.stringify({ q: location.search, t: Date.now() }));
+      zona.innerHTML = '<p>Primero entra a tu cuenta del asistente. Después vuelves solo a esta pantalla.</p><p><a href="registro.html">Entrar a mi cuenta</a></p>';
+      return;
+    }
+    localStorage.removeItem('conectorPendiente');
+    let d;
+    try { d = await servidorConector('permiso', { accion: 'ver', pedido }); }
+    catch (e) { return fallo(e.amable || 'No se pudo cargar. Revisa tu internet.'); }
+    zona.innerHTML = `<p><b>${escapar(d.app)}</b> (${escapar(d.sitio)}) quiere entrar al asistente de <b>${escapar(d.negocio)}</b>.</p>
+      <p class="sub">Cuenta: ${escapar(data.session.user.email)}</p>
+      ${d.permitido ? `<fieldset><legend>¿Qué le permites?</legend>
+        <label class="opcion"><input type="radio" name="modo" value="consulta" checked><span><b>Solo consultar</b><br><small>Ver chats, clientes, pedidos, pagos, productos, horario, citas y lo que sabe el bot.</small></span></label>
+        <label class="opcion"><input type="radio" name="modo" value="cambios"><span><b>Consultar y cambiar</b><br><small>Además cambiar productos, horario y pedidos. Antes de borrar, escribirle a un cliente o tocar pagos debe preguntarte.</small></span></label></fieldset>
+        <p class="sub">Nunca podrá ver claves, cambiar tu plan ni conectar o desconectar tu WhatsApp. Lo que consulte (incluidos datos de tus clientes) lo recibe esa aplicación.</p>
+        <p class="sub"><b>Toca Permitir solo si tú acabas de agregar este conector.</b></p>
+        <button type="button" data-decidir="aprobar">Permitir</button> <button type="button" class="texto" data-decidir="negar">No permitir</button>`
+      : '<p>El conector es del <b>plan Pro</b>.</p><p><a href="configuracion.html#plan">Ver mi plan</a></p><button type="button" class="texto" data-decidir="negar">Volver sin conectar</button>'}`;
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-decidir]'); if (!b) return;
+    b.disabled = true;
+    try {
+      const r = await servidorConector('permiso', { accion: b.dataset.decidir, pedido, modo: $('input[name=modo]:checked')?.value });
+      location.replace(r.ir);
+    } catch (x) { fallo(x.amable || 'No se pudo. Inténtalo otra vez.'); }
+  });
+  empezar();
+</script>
+</body>
+</html>

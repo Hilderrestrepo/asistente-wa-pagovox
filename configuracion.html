@@ -87,6 +87,7 @@
   <div class="tarjeta" data-seccion="archivos"><div id="zonaArchivos"><p class="sub">Cargando…</p></div></div>
   <div class="tarjeta" data-seccion="ignorados"><div id="zonaIgnorados"><p class="sub">Cargando…</p></div></div>
   <div class="tarjeta funciones" data-seccion="funciones"><div id="zonaFunciones"><p class="sub">Cargando…</p></div></div>
+  <div class="tarjeta conector" data-seccion="conector"><div id="zonaConector"><p class="sub">Cargando…</p></div></div>
   <div data-seccion="plan" id="zonaPlan"></div>
   <div class="tarjeta" data-seccion="negocios"><details class="guia"><summary>Qué trae cada plan</summary><p class="sub">Marca las funciones de cada plan. Se guarda de una vez.</p><div id="zonaReparto"><p class="sub">Cargando…</p></div></details></div>
   <div data-seccion="negocios" id="zonaNegocios"></div>
@@ -124,6 +125,7 @@
 <script src="archivos.js"></script>
 <script src="planilla.js"></script>
 <script src="fotos.js"></script>
+<script src="conector.js"></script>
 <script>
 
   let usuario = null;
@@ -147,6 +149,7 @@
     ignorados: ['A quiénes no contesta', 'Tu familia, tus empleados y tus proveedores. El bot nunca les responde.'],
     plan: ['Mi plan', 'Los mensajes que salen por el asistente cada mes y lo que cobra Meta.'],
     funciones: ['Funciones', 'Prende solo lo que quieras usar.'],
+    conector: ['Conectar tu IA', 'Usa tu Claude o ChatGPT para consultar y manejar tu asistente.'],
     negocios: ['Negocios', 'Todos los que usan el asistente. Solo tú ves esta pantalla.'],
   };
   function verSeccion() {
@@ -157,6 +160,7 @@
     if (k === 'plan' && agente) { pintarPlan(); cargarUso(); }
     if (k === 'negocios' && agente) { cargarNegocios(); pintarReparto(); }
     if (k === 'funciones' && agente) pintarFunciones();
+    if (k === 'conector' && agente) pintarConector();
     if (k === 'conexion' && agente) cargarUso();
   }
   window.addEventListener('hashchange', verSeccion);
@@ -174,6 +178,7 @@
     if (location.hash === '#plan') pintarPlan();
     if (location.hash === '#negocios') { cargarNegocios(); pintarReparto(); }
     if (location.hash === '#funciones') pintarFunciones();
+    if (location.hash === '#conector') pintarConector();
     await cargarAgente();
   }
 

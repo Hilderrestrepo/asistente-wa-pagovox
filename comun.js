@@ -52,7 +52,7 @@ const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
   ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos'], ['citas', 'Citas', 'panel.html#citas'], ['carta', 'Menú y QR', 'panel.html#carta']]],
   ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
-  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['funciones', 'Funciones', 'configuracion.html#funciones'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['archivos', 'Videos y archivos', 'configuracion.html#archivos'], ['ignorados', 'A quiénes no contesta', 'configuracion.html#ignorados'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
+  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['funciones', 'Funciones', 'configuracion.html#funciones'], ['conector', 'Conectar tu IA', 'configuracion.html#conector'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['archivos', 'Videos y archivos', 'configuracion.html#archivos'], ['ignorados', 'A quiénes no contesta', 'configuracion.html#ignorados'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
 ];
 function pintarMenu(actual) {
   $('#menu').className = 'nav';
@@ -83,6 +83,9 @@ async function abrirSesion() {
   const { data } = await cliente.auth.getSession();
   if (!data.session) { location.replace('registro.html'); return null; }
   const usuario = data.session.user;
+  // Si venía de conectar su IA y tuvo que entrar primero, vuelve a la pantalla de permiso (vale 10 minutos).
+  let volver = null; try { volver = JSON.parse(localStorage.getItem('conectorPendiente')); localStorage.removeItem('conectorPendiente'); } catch (_) { /* nada pendiente */ }
+  if (volver?.q?.startsWith('?') && Date.now() - volver.t < 600000) { location.replace('permiso.html' + volver.q); return null; }
   const r = await cliente.from('agentes').select('*').eq('dueno_id', usuario.id).order('creado_en').limit(1);
   if (r.error) throw r.error;
   let agente = r.data[0];
