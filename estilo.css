@@ -177,3 +177,5 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 .cobro .aviso-valor b{color:#c62828}
 .cobro .aviso-valor p{margin:4px 0 8px}
 .cobro .aviso-valor a{font-weight:700}
+#avisoPrueba{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 18px;padding:12px 16px;background:var(--amarillo);color:var(--tinta)}#avisoPrueba button{background:var(--tinta);color:#fff;margin:0}
+@media(max-width:800px){.chat-abierto #avisoPrueba{display:none}}

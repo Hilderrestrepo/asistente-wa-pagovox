@@ -107,21 +107,58 @@ const sinCuenta = () => typeof cuentaInactiva === 'function' && cuentaInactiva()
 const aQuien = (modo) => modo === 'prueba' ? 'solo a los números de prueba' : 'a todos los que te escriban';
 function pintarBot(a) {
   BOT = a;
+  pintarAvisoPrueba(a);
   const z = $('#estadoBot'); if (!z) return;
   const clave = [a.modo_bot, a.apagado_hasta, a.phone_number_id, botApagado(a) && vuelveBot(a), sinCuenta()].join(); if (z.dataset.clave === clave) return; z.dataset.clave = clave;
   z.hidden = !a.phone_number_id; // sin WhatsApp conectado no hay nada que apagar
   z.className = botApagado(a) || sinCuenta() ? 'apagado' : '';
   z.innerHTML = sinCuenta() ? '<b>El bot está en pausa</b><small>No les contesta a tus clientes.</small><a href="configuracion.html#plan">Ver mi plan</a>' : botApagado(a) ? `<b>El bot está apagado</b><small>${vuelveBot(a)}</small><button type="button" data-bot="prender">Prender bot</button>`
-    : '<b>Bot encendido</b><button type="button" data-bot="apagar">Apagar</button>';
+    : `<b>${a.modo_bot === 'prueba' ? 'Modo prueba' : 'Bot encendido'}</b><button type="button" data-bot="apagar">Apagar</button>`;
 }
 const tarjetaBot = (a) => !a.phone_number_id || sinCuenta() ? '' : botApagado(a)
   ? `<section class="tarjeta bot-inicio apagado"><div><h2>El bot está apagado</h2><p>No le contesta a nadie ni hace seguimiento. Los mensajes siguen llegando a Chats para que respondas tú. ${vuelveBot(a)}</p></div><button type="button" data-bot="prender">Prender bot</button></section>`
-  : `<section class="tarjeta bot-inicio"><div><h2>Bot encendido</h2><p class="sub">Le responde ${aQuien(a.modo_bot)}.</p></div><button type="button" class="no" data-bot="apagar">Apagar bot</button></section>`;
+  : `<section class="tarjeta bot-inicio"><div><h2>${a.modo_bot === 'prueba' ? 'Bot en modo prueba' : 'Bot encendido'}</h2><p class="sub">Le responde ${aQuien(a.modo_bot)}.</p></div><button type="button" class="no" data-bot="apagar">Apagar bot</button></section>`;
 function dialogoBot(html) {
   let d = $('#dlgBot');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgBot'; document.body.append(d); }
   d.innerHTML = html; if (!d.open) d.showModal();
 }
+// Aviso fijo mientras el bot está en modo prueba, y la ventana para activarlo para todos.
+function pintarAvisoPrueba(a) {
+  let z = $('#avisoPrueba');
+  const ver = !!a.phone_number_id && a.modo_bot === 'prueba' && !sinCuenta();
+  if (!ver) { z?.remove(); return; }
+  if (z) return;
+  z = document.createElement('div'); z.id = 'avisoPrueba';
+  z.innerHTML = '<p><b>Tu bot todavía NO les contesta a tus clientes.</b> Está en modo prueba.</p><button type="button" data-activar="preguntar">Activar para todos</button>';
+  $('.app')?.before(z);
+}
+let noSeActivo = () => {};
+function pedirActivar(alCancelar) {
+  noSeActivo = alCancelar || (() => {});
+  const notas = [typeof ejemplosCargados === 'function' && ejemplosCargados().length ? '<p class="mensaje error">Ojo: todavía tienes productos de ejemplo y el bot los va a ofrecer.</p>' : '',
+    typeof U !== 'undefined' && U?.cuenta?.estado === 'prueba' && !U.cuenta.desde ? '<p class="sub">Hoy empieza tu prueba gratis: 8 días o 100 mensajes.</p>' : ''].join('');
+  dialogoBot(`<h2>Falta un paso: ¿activar el bot para todos tus clientes?</h2><p style="margin:8px 0 12px">Le va a contestar a todo el que te escriba, también a familia y proveedores, menos a los que pusiste en «A quiénes no contesta».</p>${notas}<p class="mensaje error" role="alert" id="errorActivar"></p><div class="botones"><button type="button" data-activar="si">Sí, activar</button><button type="button" class="claro" data-activar="no">Todavía no</button></div>`);
+  $('#dlgBot').oncancel = () => cancelarActivar(); // tecla Esc o botón atrás
+}
+function cancelarActivar() {
+  $('#dlgBot').oncancel = null;
+  avisar(BOT?.modo_bot === 'prueba' ? 'No se activó. Sigue solo en modo prueba.' : 'No se activó. Todo sigue como estaba.', true);
+  noSeActivo();
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-activar]'); if (!b) return;
+  const q = b.dataset.activar;
+  if (q === 'preguntar') return pedirActivar();
+  if (q === 'no') { $('#dlgBot').close(); return cancelarActivar(); }
+  b.disabled = true;
+  const { data, error } = await cliente.from('agentes').update({ modo_bot: 'todos', apagado_hasta: null }).eq('id', BOT.id).select('*');
+  if (error || !data?.length) { console.error(error); b.disabled = false; $('#errorActivar').textContent = 'No se activó. Revisa tu internet e inténtalo otra vez.'; return; }
+  $('#dlgBot').oncancel = null; pintarBot(data[0]); alCambiarBot(data[0]);
+  dialogoBot('<h2>✅ Listo, tu bot ya les contesta a todos</h2><p style="margin:8px 0 12px">Desde ahora responde los mensajes nuevos de tus clientes.</p><div class="botones"><button type="button" data-bot="cerrar">Entendido</button></div>');
+  if (typeof cargarUso === 'function') cargarUso();
+});
+
 // «No contestarle nunca»: familia, empleados, proveedores.
 const telLimpio = (t) => { const n = String(t ?? '').replace(/\D/g, ''); return /^3\d{9}$/.test(n) ? '57' + n : n; };
 let ignorarA = null, alIgnorar = async () => {};

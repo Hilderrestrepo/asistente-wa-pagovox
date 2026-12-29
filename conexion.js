@@ -172,7 +172,7 @@ document.addEventListener('submit', async (ev) => {
     if (!n.buenos.length) return mostrar('mensajeConexion', 'Escribe al menos un número de prueba, o escoge «A nadie».', 'error');
     d.numeros_prueba = n.buenos;
   }
-  if (modo === 'todos' && agente.modo_bot !== 'todos' && b.dataset.seguro !== 'si') { b.dataset.seguro = 'si'; b.textContent = 'Sí, responder a todos'; return mostrar('mensajeConexion', (ejemplosCargados().length ? 'Ojo: todavía tienes productos de ejemplo y el bot los va a ofrecer. ' : '') + (U?.cuenta?.estado === 'prueba' && !U.cuenta.desde ? 'Hoy empieza tu prueba gratis: 8 días o 100 mensajes. ' : '') + 'El bot le va a responder a todo el que te escriba, también a tu familia y proveedores, menos a los que pusiste en «A quiénes no contesta». ¿Seguro?', 'error'); }
+  if (modo === 'todos' && agente.modo_bot !== 'todos') return pedirActivar(() => pintarConexion(true)); // no se guarda hasta que confirme en la ventana
   b.disabled = true;
   const { data, error } = await cliente.from('agentes').update(d).eq('id', agente.id).select('*');
   if (error || !data.length) { console.error(error); b.disabled = false; return mostrar('mensajeConexion', 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
