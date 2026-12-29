@@ -88,6 +88,7 @@
   <div class="tarjeta" data-seccion="ignorados"><div id="zonaIgnorados"><p class="sub">Cargando…</p></div></div>
   <div class="tarjeta funciones" data-seccion="funciones"><div id="zonaFunciones"><p class="sub">Cargando…</p></div></div>
   <div class="tarjeta conector" data-seccion="conector"><div id="zonaConector"><p class="sub">Cargando…</p></div></div>
+  <div data-seccion="frases" id="zonaFrases"><p class="sub">Cargando…</p></div>
   <div data-seccion="plan" id="zonaPlan"></div>
   <div class="tarjeta" data-seccion="negocios"><details class="guia"><summary>Qué trae cada plan</summary><p class="sub">Marca las funciones de cada plan. Se guarda de una vez.</p><div id="zonaReparto"><p class="sub">Cargando…</p></div></details></div>
   <div data-seccion="negocios" id="zonaNegocios"></div>
@@ -114,6 +115,7 @@
 <script src="comun.js"></script>
 <script src="negocios.js"></script>
 <script src="voz-admin.js"></script>
+<script src="voz-frases.js"></script>
 <script src="edicion.js"></script>
 <script src="ayuda.js"></script>
 <script src="timbre.js"></script>
@@ -150,6 +152,7 @@
     ignorados: ['A quiénes no contesta', 'Tu familia, tus empleados y tus proveedores. El bot nunca les responde.'],
     plan: ['Mi plan', 'Los mensajes que salen por el asistente cada mes y lo que cobra Meta.'],
     funciones: ['Funciones', 'Prende solo lo que quieras usar.'],
+    frases: ['Mis frases en audio', 'Audios que escribes y apruebas. El bot los envía cuando pregunten por ese tema.'],
     conector: ['Conectar tu IA', 'Usa tu Claude o ChatGPT para consultar y manejar tu asistente.'],
     negocios: ['Negocios', 'Todos los que usan el asistente. Solo tú ves esta pantalla.'],
   };
@@ -162,6 +165,7 @@
     if (k === 'negocios' && agente) { cargarNegocios(); pintarReparto(); }
     if (k === 'funciones' && agente) pintarFunciones();
     if (k === 'conector' && agente) pintarConector();
+    if (k === 'frases' && agente) cargarFrases().catch((e) => console.error(e));
     if (k === 'conexion' && agente) cargarUso();
   }
   window.addEventListener('hashchange', verSeccion);

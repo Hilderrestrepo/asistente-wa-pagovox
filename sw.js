@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v56';
+const CACHE = 'asistente-wa-v57';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -10,7 +10,7 @@ const ARCHIVOS = [
   './panel.js',
   './audios.js',
   './voz.js',
-  './voz-admin.js',
+  './voz-admin.js', './voz-frases.js',
   './funciones.js',
   './citas.js',
   './cita.html',
