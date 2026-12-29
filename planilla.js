@@ -161,6 +161,17 @@ function descargarProductos() {
   mostrar('mensajeCatalogo', `Descargaste ${cuantos(totalProductos, 'fila', 'filas')}. Cambia lo que quieras y sube la misma planilla.`, 'ok');
 }
 
+// El servidor solo publica páginas, imágenes y .json: la planilla vacía viaja dentro de planilla-vacia.json
+// (se arma de planilla-productos.xlsx; si cambias una, vuelve a armar la otra).
+async function descargarVacia() {
+  try {
+    const r = await fetch('planilla-vacia.json', { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
+    const bytes = Uint8Array.from(atob((await r.json()).b64), (c) => c.charCodeAt(0)), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = 'planilla-productos.xlsx';
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (e) { console.error(e); mostrar('mensajeCatalogo', 'No se pudo descargar la planilla. Revisa tu internet e inténtalo otra vez.', 'error'); }
+}
+
 let plan = null, guardandoPlanilla = false;
 const cuantos = (n, uno, varios) => `${n.toLocaleString('es-CO')} ${n === 1 ? uno : varios}`;
 const listaCorta = (xs, max = 8) => `<ul>${xs.slice(0, max).map((x) => `<li>${escapar(x)}</li>`).join('')}</ul>${xs.length > max ? `<p class="sub">Y ${(xs.length - max).toLocaleString('es-CO')} más.</p>` : ''}`;
@@ -222,8 +233,9 @@ async function guardarPlan() {
 addEventListener('beforeunload', (e) => { if (guardandoPlanilla) e.preventDefault(); });
 document.addEventListener('cancel', (e) => { if (guardandoPlanilla) e.preventDefault(); }, true);
 document.addEventListener('click', async (e) => {
-  const b = e.target.closest('#botonSubirCatalogo,#siPlanilla,#descargarProductos'); if (!b) return;
+  const b = e.target.closest('#botonSubirCatalogo,#siPlanilla,#descargarProductos,#planillaVacia'); if (!b) return;
   if (b.id === 'descargarProductos') return descargarProductos();
+  if (b.id === 'planillaVacia') return descargarVacia();
   if (b.id === 'siPlanilla') return guardarPlan();
   const f = $('#archivoCatalogo').files[0];
   if (!f) return mostrar('mensajeCatalogo', 'Elige primero la planilla.', 'error');
