@@ -215,6 +215,7 @@ async function cargarNegocios() {
   const [{ data, error }, salud, adi] = await Promise.all([cliente.rpc('uso_negocios', mesNeg ? { p_mes: mesNeg } : {}), cliente.rpc('salud_sistema'), cliente.rpc('admin_adicionales')]);
   const pv = await cliente.rpc('admin_dias_pagovox'); if (pv.error) console.error(pv.error); DIAS_PV = pv.data || {};
   if (adi.error) console.error(adi.error); ADI = adi.data || {};
+  const vz = await cliente.rpc('admin_voz'); if (vz.error) console.error(vz.error); VOZ = vz.data || {};
   if (salud.error) console.error(salud.error);
   if (error) { console.error(error); z.innerHTML = '<div class="tarjeta"><p class="error">No se pudo cargar.</p></div>'; return; }
   NEG = data; const d = NEG.dolar, ns = NEG.negocios, suma = (k) => ns.reduce((s, n) => s + Number(n[k]), 0);
@@ -228,6 +229,7 @@ async function cargarNegocios() {
       ${formaLicencia(n)}
       ${n.cobra ? formaPrecio(n) : n.especial?.nota ? `<p class="sub">${escapar(n.especial.nota)}</p>` : ''}
       ${n.cobra ? formaAdicionales(n) : ''}
+      ${formaVoz(n)}
       <table class="tabla-uso"><tbody>${paga ? `<tr><th scope="row">Te queda en ${mesDe(NEG.mes)}<small>Paga ${pesos(n.plan.precio + (n.plan.extras?.total || 0))} y la IA va en ${pesos(ia)}, sin contar audios</small></th><td class="der"><b class="${n.plan.precio + (n.plan.extras?.total || 0) - ia < 0 ? 'rojo' : 'verde'}">${n.plan.precio + (n.plan.extras?.total || 0) - ia < 0 ? '-' : ''}${pesos(Math.abs(n.plan.precio + (n.plan.extras?.total || 0) - ia))}</b></td></tr>` : ''}
       <tr><th scope="row">Mensajes<small>${enMiles(n.bot)} del bot, ${enMiles(n.panel)} del panel${n.de_paquete ? `, ${enMiles(n.de_paquete)} salieron de paquetes` : ''}</small></th><td class="der">${enMiles(n.enviados)}</td></tr>
       ${n.cobra ? `<tr><th scope="row">Guardados en paquetes</th><td class="der">${enMiles(n.saldo)}</td></tr><tr><th scope="row">Tarjeta en Meta</th><td class="der">${n.tarjeta ? 'Sí' : 'No'}</td></tr>` : ''}
