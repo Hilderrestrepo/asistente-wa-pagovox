@@ -169,3 +169,6 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 .carta-qr{padding:16px}
 .rejilla-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:50vh;overflow-y:auto}.rejilla-fotos button{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;margin:0;padding:6px;background:#fff;color:#1d2340;border:1px solid #e6e8f0;border-radius:10px;font-weight:400;font-size:.75rem;line-height:1.2;text-align:center;overflow-wrap:anywhere}.rejilla-fotos img{width:100%;aspect-ratio:1;object-fit:contain}
 #zonaAvisos h2{margin-top:22px;padding-top:18px;border-top:1px solid #e6e8f0}.equipo-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;padding:4px 0;border-bottom:1px solid #e6e8f0}.equipo-aviso .marca-disp{flex:1;min-width:180px}
+
+.repetir-aviso { display: block; margin-top: 14px; }
+.repetir-aviso select { width: auto; display: inline-block; margin-left: 6px; }
