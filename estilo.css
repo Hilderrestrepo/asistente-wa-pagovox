@@ -172,3 +172,8 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 
 .repetir-aviso { display: block; margin-top: 14px; }
 .repetir-aviso select { width: auto; display: inline-block; margin-left: 6px; }
+.cobro .final{font-style:normal;color:#c62828}
+.cobro .aviso-valor{margin:10px 0;padding:12px;border:2px solid #c62828;border-radius:12px;background:#fff5f5;color:#1d2340;text-align:left}
+.cobro .aviso-valor b{color:#c62828}
+.cobro .aviso-valor p{margin:4px 0 8px}
+.cobro .aviso-valor a{font-weight:700}

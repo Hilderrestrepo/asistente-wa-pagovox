@@ -10,9 +10,11 @@ async function pedirCobro(cuerpo) {
 }
 const pedirQueEscriban = () => U.cuenta.pidio_plan ? `<p class="sub">Ya nos pediste que te escribamos, ${cuando(U.cuenta.pidio_plan)}</p>` : '<button type="button" class="claro" data-pedirplan>Prefiero que me escriban</button><p class="mensaje error" role="alert"></p>';
 const cerrarCobro = '<button type="button" class="claro" data-bot="cerrar">Cerrar</button>';
+// Los dos últimos dígitos son los que identifican el pago: van en rojo.
+const conFinal = (v) => pesos(v).replace(/\d\d$/, '<em class="final">$&</em>');
 function pintarCobro() {
   const c = COBRO, d = `<p class="sub">Plan ${escapar(c.nombrePlan || '')}: ${pesos(c.precio)}${c.extras ? `, más ${pesos(c.extras)} de adicionales` : ''}${c.deuda ? `, más ${pesos(c.deuda)} de paquetes` : ''}.</p>`;
-  dialogoBot(`<div class="cobro"><h2>Paga exactamente ${pesos(c.valor)}</h2>${d}<p>Los últimos pesos nos dicen que el pago es tuyo. No lo redondees.</p>
+  dialogoBot(`<div class="cobro"><h2>Paga exactamente ${conFinal(c.valor)}</h2>${d}<div class="aviso-valor" role="note"><b>No cambies este valor</b><p>Los números en rojo son los que activan tu plan solo. Si pagas un peso más o un peso menos, no se activa: tendrás que escribir a soporte y esperar a que te contesten.</p><a href="https://wa.me/573214098818" target="_blank" rel="noopener">Soporte por WhatsApp: 321 409 8818</a></div>
     <img src="data:image/png;base64,${escapar(c.imagen)}" alt="QR para pagar ${pesos(c.valor)}">
     <dl><div><dt>Llave</dt><dd>${escapar(c.llave)}</dd><button type="button" class="claro" data-copiarcobro="llave">Copiar</button></div><div><dt>Valor</dt><dd>${pesos(c.valor)}</dd><button type="button" class="claro" data-copiarcobro="valor">Copiar</button></div></dl>
     <p class="sub">Sale a nombre de ${escapar(c.nombre)}. Sirve desde cualquier banco con Bre-B.</p>
