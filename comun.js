@@ -23,7 +23,7 @@ function cuando(f, corto) {
   const x = new Date(f).toLocaleDateString('es-CO', { timeZone: ZONA, day: 'numeric', month: 'short' });
   return corto ? x : x + ', ' + horaDe(f);
 }
-const telBonito = (t) => { const m = /^57(3\d\d)(\d{3})(\d{4})$/.exec(t || ''); return m ? `${m[1]} ${m[2]} ${m[3]}` : (t || ''); };
+const telBonito = (t) => { const m = /^57(3\d\d)(\d{3})(\d{4})$/.exec(t || ''); return m ? `${m[1]} ${m[2]} ${m[3]}` : /^[A-Z]{2}\./.test(t || '') ? 'Usuario de WhatsApp (número oculto)' : (t || ''); };
 
 const plano = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Botones de filtro con su cantidad. opciones: [valor, texto, cantidad]
