@@ -20,7 +20,7 @@ const leerNumeros = (t) => {
   const xs = String(t).split(/[\n,;]+/).map((x) => x.replace(/\D/g, '')).filter(Boolean).map((n) => /^3\d{9}$/.test(n) ? '57' + n : n);
   return { buenos: [...new Set(xs)].filter((n) => /^\d{8,15}$/.test(n)), malos: xs.filter((n) => !/^\d{8,15}$/.test(n)) };
 };
-const campoNumeros = (id) => `<label for="${id}">Números que pueden probar el bot</label><textarea id="${id}" style="min-height:74px" placeholder="300 123 4567">${escapar((agente.numeros_prueba || []).map(telBonito).join('\n'))}</textarea><p class="sub">Uno por renglón. No pongas el mismo número que vas a conectar.</p>`;
+const campoNumeros = (id, conectado) => `<label for="${id}">Número de un familiar o amigo para hacer la prueba</label><textarea id="${id}" style="min-height:74px" placeholder="300 123 4567 (no el tuyo)">${escapar((agente.numeros_prueba || []).map(telBonito).join('\n'))}</textarea><p class="sub">${conectado ? '<b>No pongas tu propio número del bot.</b> Mientras esté en prueba, el bot solo les contesta a los números de este cuadro.' : '<b>No pongas el número que vas a conectar.</b> Escribe el de otra persona: al comienzo el bot solo le contestará a ella. Prueben juntos y, cuando te guste cómo responde, lo activas para todos tus clientes.'} Si son varios, escribe uno por renglón.</p>`;
 
 async function cargarConexion() {
   if (regreso) return terminarRegreso();
@@ -56,7 +56,7 @@ function pintarConexion(todo) {
     c.innerHTML = `<p class="estado-wa"><span class="fuerte verde">Conectado</span> <b>${escapar(telBonito(conexion.numero))}</b>${conexion.nombre ? ', ' + escapar(conexion.nombre) : ''}</p><p class="sub">Desde ${cuando(conexion.conectado_en)}</p>
       <form id="formModo"><fieldset><legend>¿A quién le responde el bot?</legend>
       ${op('prueba', 'Solo a los números de prueba', 'Los demás chats siguen solo en tu celular y no aparecen aquí.')}${op('todos', 'A todos los clientes', 'A cualquiera que te escriba, menos a los de tu lista <a href="#ignorados">A quiénes no contesta</a>.')}${op('apagado', 'A nadie', 'Los chats llegan al panel, pero respondes tú.')}</fieldset>
-      <div id="zonaPrueba"${m === 'prueba' ? '' : ' hidden'}>${campoNumeros('numerosPrueba')}</div>
+      <div id="zonaPrueba"${m === 'prueba' ? '' : ' hidden'}>${campoNumeros('numerosPrueba', true)}</div>
       <button type="submit">Guardar</button> <button type="button" class="texto rojo" id="desconectarWA">Desconectar</button></form><div id="mensajeConexion" class="mensaje" role="status"></div>`;
     return;
   }
