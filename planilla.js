@@ -1,5 +1,5 @@
 // Carga de productos desde la planilla de Excel o un CSV. Lee el archivo aquí mismo y muestra un resumen antes de guardar.
-const COLUMNAS = { nombre: 'nombre', producto: 'nombre', precio: 'precio', valor: 'precio', categoria: 'categoria', sabor: 'sabor', presentacion: 'sabor', disponible: 'disponible', foto: 'foto', imagen: 'foto', foto_general: 'general', 'foto general': 'general', codigo: 'codigo' };
+const COLUMNAS = { nombre: 'nombre', producto: 'nombre', precio: 'precio', valor: 'precio', categoria: 'categoria', sabor: 'sabor', presentacion: 'sabor', disponible: 'disponible', inventario: 'inventario', cantidad: 'inventario', stock: 'inventario', foto: 'foto', imagen: 'foto', foto_general: 'general', 'foto general': 'general', codigo: 'codigo' };
 const MAX_PLANILLA = 5 * 1048576;
 class ErrorPlanilla extends Error {}
 
@@ -88,6 +88,9 @@ function planear(filas) {
     if (precio !== null && precio < 100 && !Number.isInteger(precio)) { mal(`el precio quedó en ${verPrecio(precio)}. Escríbelo sin puntos: ${Math.round((typeof v.precio === 'number' ? v.precio : precio) * 1000)}.`); continue; }
     const d = plano(v.disponible ?? '').trim(), disponible = ['si', 's', 'x', '1', 'true', 'verdadero', 'disponible'].includes(d) ? true : ['no', 'n', '0', 'false', 'falso', 'agotado'].includes(d) ? false : d ? null : undefined;
     if (disponible === null) { mal(`en disponible escribe si o no, no «${v.disponible}».`); continue; }
+    const q = String(v.inventario ?? '').trim();
+    if (q && !/^\d{1,6}$/.test(q)) { mal(`en inventario escribe solo la cantidad en números, no «${v.inventario}».`); continue; }
+    const cantidad = q ? Number(q) : undefined;
     let foto = String(v.foto ?? '').replace(/^http:/i, 'https:');
     if (foto && !/^https:\/\/\S+\.\S+$/i.test(foto)) { mal('el enlace de la foto debe empezar por https://.'); foto = ''; }
     let general = String(v.general ?? '').replace(/^http:/i, 'https:');
@@ -105,6 +108,7 @@ function planear(filas) {
       }
       if (precio !== null && ps.some((p) => Number(p.precio) !== precio)) c.precio = precio;
       if (disponible !== undefined && ps.some((p) => p.disponible !== disponible)) c.disponible = disponible;
+      if (cantidad !== undefined && ps.some((p) => p.cantidad !== cantidad)) { c.cantidad = cantidad; c.tenia = ps[0].cantidad; }
       if (categoria && ps.some((p) => p.categoria_oficial !== categoria)) c.categoria = categoria;
       if (Object.keys(c).length) r.cambios.push({ rotulo, ids: ps.map((p) => p.id), antes: Number(ps[0].precio), ...c }); else r.iguales++;
       if (foto && !ps.every((p) => foto === fotoUrl(p.foto))) r.fotos.push({ rotulo, ids: ps.map((p) => p.id), url: foto });
@@ -112,7 +116,7 @@ function planear(filas) {
     } else {
       if (precio === null) { mal('falta el precio.'); continue; }
       const k = soloNombre(nombre); if (!nombres.has(k)) nombres.set(k, nombre);
-      const nuevo = { agente_id: agente.id, nombre: nombres.get(k), precio, categoria_oficial: categoria, presentacion: sabor, disponible: disponible ?? true };
+      const nuevo = { agente_id: agente.id, nombre: nombres.get(k), precio, categoria_oficial: categoria, presentacion: sabor, disponible: disponible ?? true, cantidad: cantidad ?? null };
       r.nuevos.push(nuevo); if (foto || (general && !sabor)) r.fotos.push({ rotulo, nuevos: [nuevo], url: foto || general });
       if (general && sabor) sumarGeneral(nuevo.nombre, general, null, nuevo);
     }
@@ -137,9 +141,9 @@ function crearZip(partes) {
 }
 function planillaDe(gs) {
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', D = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006';
-  const cols = [['nombre', 44], ['precio', 12], ['categoria', 20], ['sabor', 20], ['disponible', 12], ['foto', 40], ['foto_general', 40], ['codigo', 38]];
-  const celda = (v, i, n, s) => v === null || v === '' || v === undefined ? '' : typeof v === 'number' ? `<c r="${'ABCDEFGH'[i]}${n}" s="${s}"><v>${v}</v></c>` : `<c r="${'ABCDEFGH'[i]}${n}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xmlSeguro(v)}</t></is></c>`;
-  const filas = gs.flatMap((g) => g.ps).map((p) => [p.nombre, Number(p.precio), p.categoria_oficial, p.presentacion, p.disponible ? 'si' : 'no', p.foto && fotoUrl(p.foto), p.foto_general && fotoUrl(p.foto_general), p.id]);
+  const cols = [['nombre', 44], ['precio', 12], ['categoria', 20], ['sabor', 20], ['disponible', 12], ['inventario', 12], ['foto', 40], ['foto_general', 40], ['codigo', 38]];
+  const celda = (v, i, n, s) => v === null || v === '' || v === undefined ? '' : typeof v === 'number' ? `<c r="${'ABCDEFGHI'[i]}${n}" s="${s}"><v>${v}</v></c>` : `<c r="${'ABCDEFGHI'[i]}${n}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xmlSeguro(v)}</t></is></c>`;
+  const filas = gs.flatMap((g) => g.ps).map((p) => [p.nombre, Number(p.precio), p.categoria_oficial, p.presentacion, p.disponible ? 'si' : 'no', p.cantidad, p.foto && fotoUrl(p.foto), p.foto_general && fotoUrl(p.foto_general), p.id]);
   const hoja = `${X}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols.map(([, a], i) => `<col min="${i + 1}" max="${i + 1}" width="${a}" customWidth="1"/>`).join('')}</cols><sheetData><row r="1">${cols.map(([t], i) => celda(t, i, 1, 1)).join('')}</row>${filas.map((f, r) => `<row r="${r + 2}">${f.map((v, i) => celda(v, i, r + 2, i === 1 ? 2 : i === 7 ? 3 : 0)).join('')}</row>`).join('')}</sheetData><autoFilter ref="A1:H${filas.length + 1}"/><dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="E2:E${filas.length + 500}"><formula1>"si,no"</formula1></dataValidation></dataValidations></worksheet>`;
   const estilos = `${X}<styleSheet xmlns="${M}"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="9"/><color rgb="FF8A90A5"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3FB5"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4">${[[0, 0, 0], [0, 1, 2], [3, 0, 0], [0, 2, 0]].map(([n, f, r]) => `<xf numFmtId="${n}" fontId="${f}" fillId="${r}" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   return crearZip([
@@ -163,11 +167,14 @@ const listaCorta = (xs, max = 8) => `<ul>${xs.slice(0, max).map((x) => `<li>${es
 function mostrarPlan() {
   const { nuevos, cambios, iguales, errores, fotos } = plan, precios = cambios.filter((c) => c.precio), raros = precios.filter((c) => c.precio > c.antes * 2 || c.precio < c.antes / 2);
   const caben = Math.max(0, agente.tope_productos - totalProductos), no = nuevos.length > caben, hay = nuevos.length || cambios.length || fotos.length;
-  const otros = cambios.length - precios.length;
+  const cants = cambios.filter((c) => c.cantidad !== undefined), otros = cambios.filter((c) => !c.precio && c.cantidad === undefined).length;
+  const conCantidad = cants.length || nuevos.some((n) => n.cantidad !== null);
   dialogoBot(`<h2>${hay ? 'Revisa antes de guardar' : 'No hay nada para guardar'}</h2><div class="resumen-plan">
     ${nuevos.length ? `<p><b>${cuantos(nuevos.length, 'producto o sabor nuevo', 'productos o sabores nuevos')}</b></p>` : ''}
     ${precios.length ? `<p><b>${cuantos(precios.length, 'cambia de precio', 'cambian de precio')}</b></p>${listaCorta([...raros, ...precios.filter((c) => !raros.includes(c))].map((c) => `${c.rotulo}: de ${pesos(c.antes)} a ${pesos(c.precio)}`))}` : ''}
     ${raros.length ? `<p class="nota"><b>Ojo:</b> ${cuantos(raros.length, 'precio cambia', 'precios cambian')} a más del doble o a menos de la mitad. ${raros.length === 1 ? 'Es el primero' : 'Son los primeros'} de la lista.</p>` : ''}
+    ${cants.length ? `<p><b>${cuantos(cants.length, 'cambia de cantidad', 'cambian de cantidad')}</b></p>${listaCorta(cants.map((c) => `${c.rotulo}: ${c.tenia == null ? 'sin cantidad' : c.tenia} → ${c.cantidad}`))}` : ''}
+    ${conCantidad && !agente.lleva_inventario ? '<p class="nota">Las cantidades se guardan, pero solo cuentan cuando enciendas «Llevar inventario» en Productos.</p>' : ''}
     ${otros ? `<p><b>${cuantos(otros, 'cambia', 'cambian')} de disponibilidad, categoría o nombre</b></p>` : ''}
     ${fotos.length ? `<p><b>${cuantos(fotos.length, 'foto', 'fotos')} por traer</b></p>` : ''}
     ${iguales ? `<p class="sub">${cuantos(iguales, 'fila ya está igual', 'filas ya están iguales')}.</p>` : ''}
@@ -199,7 +206,7 @@ async function guardarPlan() {
       const xs = plan.nuevos.slice(i, i + 500), { data, error } = await cliente.from('productos').insert(xs).select('id,nombre,presentacion'); if (error) throw error;
       const m = new Map(data.map((p) => [huella(p), p.id])); xs.forEach((x) => { x.nuevoId = m.get(huella(x)); }); hechos += xs.length;
     }
-    const cs = plan.cambios.flatMap((c) => c.ids.map((id) => ({ id, precio: c.precio, disponible: c.disponible, categoria: c.categoria, nombre: c.nombre, sabor: c.sabor })));
+    const cs = plan.cambios.flatMap((c) => c.ids.map((id) => ({ id, precio: c.precio, disponible: c.disponible, cantidad: c.cantidad, categoria: c.categoria, nombre: c.nombre, sabor: c.sabor })));
     for (let i = 0; i < cs.length; i += 500) { const { error } = await cliente.rpc('actualizar_productos', { p_filas: cs.slice(i, i + 500) }); if (error) throw error; hechos += Math.min(500, cs.length - i); }
     const fs = plan.fotos.map((f) => ({ ...f, ids: [...(f.ids || []), ...(f.nuevos || []).map((n) => n.nuevoId)] }));
     if (fs.length) malas = await traerFotos(fs, (a, b) => decir(`Trayendo fotos: ${a} de ${b}. No cierres esta página.`));
