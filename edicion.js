@@ -31,7 +31,11 @@ function preguntar(titulo, texto, opciones) {
   });
 }
 
-const renglon = (p, i) => `<div class="renglon" data-i="${i}">${cuadroFoto(i, p.foto)}<div><label for="sab${i}">Sabor o presentación</label><input id="sab${i}" data-c="presentacion" maxlength="80" value="${escapar(p.presentacion)}" placeholder="Sin sabor"></div><div><label for="pre${i}">Precio</label><input id="pre${i}" data-c="precio" inputmode="decimal" value="${p.precio == null ? '' : escapar(verPrecio(p.precio))}" placeholder="18.600"></div><label class="marca-disp"><input type="checkbox" data-c="disponible" ${p.disponible ? 'checked' : ''}> Disponible</label><button type="button" class="texto rojo" data-quitar="${i}">Borrar</button></div>`;
+// Con «Llevar inventario» se escribe la cantidad; sin él, solo si hay o no.
+const disponibleDe = (p, i) => agente.lleva_inventario
+  ? `<div class="cantidad"><label for="can${i}">Cantidad</label><span><button type="button" class="claro" data-sumar="-1" aria-label="Una menos">−</button><input id="can${i}" data-c="cantidad" inputmode="numeric" maxlength="7" value="${p.cantidad ?? ''}" placeholder="—"><button type="button" class="claro" data-sumar="1" aria-label="Una más">+</button></span><input type="checkbox" data-c="disponible" ${p.disponible ? 'checked' : ''} hidden></div>`
+  : `<label class="marca-disp"><input type="checkbox" data-c="disponible" ${p.disponible ? 'checked' : ''}> Disponible</label>`;
+const renglon = (p, i) => `<div class="renglon" data-i="${i}">${cuadroFoto(i, p.foto)}<div><label for="sab${i}">Sabor, color o talla</label><input id="sab${i}" data-c="presentacion" maxlength="80" value="${escapar(p.presentacion)}" placeholder="Ejemplo: Café"></div><div><label for="pre${i}">Precio</label><input id="pre${i}" data-c="precio" inputmode="decimal" value="${p.precio == null ? '' : escapar(verPrecio(p.precio))}" placeholder="18.600"></div>${disponibleDe(p, i)}<button type="button" class="texto rojo" data-quitar="${i}">Borrar</button></div>`;
 
 function abrirProducto(g) {
   const ps = g ? g.ps.map((p) => ({ ...p })) : [{ presentacion: '', precio: null, disponible: true }];
@@ -41,9 +45,9 @@ function abrirProducto(g) {
   dlg().innerHTML = `<form method="dialog" id="formProducto" novalidate><h2>${g ? 'Editar producto' : 'Agregar producto'}</h2>
     <label for="edNombre">Nombre</label><input id="edNombre" maxlength="160" value="${escapar(g?.nombre)}">
     <label for="edCat">Categoría</label><input id="edCat" list="cats" maxlength="80" value="${escapar(ps[0].categoria_oficial)}"><datalist id="cats">${cats.map((c) => `<option value="${escapar(c)}">`).join('')}</datalist>
-    <div id="edGeneral"${varios ? '' : ' hidden'}><p class="rotulo-foto">Foto general, para todos los sabores</p>${cuadroFoto('g', g ? fotoGeneral(g) : null)}</div>
+    <div id="edGeneral"${varios ? '' : ' hidden'}><p class="rotulo-foto">Foto principal (la que sale cuando preguntan por el producto). La de cada color va en su renglón.</p>${cuadroFoto('g', g ? fotoGeneral(g) : null)}</div>
     <div id="renglones">${ps.map(renglon).join('')}</div>
-    <button type="button" class="texto" data-otro>Agregar otro sabor</button>
+    <button type="button" class="texto" data-otro>Agregar sabor, color o talla</button>
     <div class="mensaje" role="alert"></div>
     <div class="botones"><button type="submit">Guardar</button><button type="button" class="claro" data-cerrar>Cancelar</button>${g ? '<button type="button" class="texto rojo" data-borrartodo>Borrar producto</button>' : ''}</div></form>`;
   dlg().showModal();
@@ -54,10 +58,11 @@ async function guardarProducto() {
   if (!nombre) return errorEn('Escribe el nombre del producto.');
   const filas = [...dlg().querySelectorAll('.renglon')].map((d) => {
     const v = (c) => d.querySelector(`[data-c=${c}]`);
-    return { i: d.dataset.i, id: ed.ps[d.dataset.i]?.id, antes: ed.ps[d.dataset.i], presentacion: v('presentacion').value.trim() || null, precio: leerPrecio(v('precio').value), disponible: v('disponible').checked };
+    return { i: d.dataset.i, id: ed.ps[d.dataset.i]?.id, antes: ed.ps[d.dataset.i], presentacion: v('presentacion').value.trim() || null, precio: leerPrecio(v('precio').value), disponible: v('disponible').checked, cantidad: v('cantidad') ? v('cantidad').value.trim() : undefined };
   });
   if (!filas.length) return borrarTodo();
   if (filas.some((f) => f.precio === null)) return errorEn('Revisa el precio. Escríbelo así: 18600 o 18.600.');
+  if (filas.some((f) => f.cantidad && !/^\d{1,6}$/.test(f.cantidad))) return errorEn('La cantidad va en números enteros, por ejemplo 3. Déjala vacía si no la quieres contar.');
   if (filas.length > 1 && filas.some((f) => !f.presentacion)) return errorEn('Cuando hay varios sabores, cada uno necesita su nombre.');
   const vistos = new Set();
   for (const f of filas) { const h = huella({ nombre: '', presentacion: f.presentacion }); if (vistos.has(h)) return errorEn(`El sabor «${f.presentacion}» está dos veces.`); vistos.add(h); }
@@ -70,7 +75,7 @@ async function guardarProducto() {
   if (distintos.length === 1 && filas.length > 1) {
     const f = distintos[0], otros = filas.filter((x) => x !== f && x.precio !== f.precio);
     if (otros.length) {
-      const r = await preguntar('¿Ese precio es para todos?', `${f.presentacion} pasa de ${pesos(f.antes.precio)} a ${pesos(f.precio)}.`, [['uno', `Solo ${f.presentacion}`], ['todos', 'Todos los sabores', 'claro']]);
+      const r = await preguntar('¿Ese precio es para todos?', `${f.presentacion} pasa de ${pesos(f.antes.precio)} a ${pesos(f.precio)}.`, [['uno', `Solo ${f.presentacion}`], ['todos', 'Todas las opciones', 'claro']]);
       if (!r) return;
       if (r === 'todos') filas.forEach((x) => { x.precio = f.precio; });
     }
@@ -95,6 +100,8 @@ async function guardarProducto() {
       for (const c of ['presentacion', 'disponible']) if (!f.id || f[c] !== (f.antes[c] || (c === 'disponible' ? false : null))) d[c] = f[c];
       if (!f.id || f.precio !== Number(f.antes.precio)) d.precio = f.precio;
       if (f.i in rutas) d.foto = rutas[f.i];
+      // Solo se escribe si el dueño la cambió: así no se borra un descuento que llegó mientras editaba.
+      if (f.cantidad !== undefined && f.cantidad !== String(f.antes?.cantidad ?? '')) d.cantidad = f.cantidad === '' ? null : Number(f.cantidad);
       if (!f.id) revisar(await cliente.from('productos').insert({ ...d, nombre: cambiaNombre ? nombre : g.clave, agente_id: agente.id }).select('id'), 1);
       else if (Object.keys(d).length) revisar(await cliente.from('productos').update(d).eq('id', f.id).select('id'), 1);
     }
@@ -137,6 +144,7 @@ document.addEventListener('click', async (ev) => {
     $('#sab' + i).focus();
   }
   else if ('quitar' in d) b.closest('.renglon').remove();
+  else if (d.sumar) { const c = b.parentElement.querySelector('input'); c.value = Math.max(0, (parseInt(c.value, 10) || 0) + Number(d.sumar)); }
   else if ('borrartodo' in d) borrarTodo();
   else if ('borrarmemoria' in d) {
     if (await preguntar('¿Borrar esta memoria?', `El asistente deja de saber «${ed.m.titulo}». No se puede recuperar.`, [['si', 'Sí, borrar', 'no']])) conGuardado(async () => revisar(await cliente.from('memorias').delete().eq('id', ed.m.id).select('id'), 1), cargarMemorias, 'Memoria borrada.');

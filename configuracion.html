@@ -60,7 +60,8 @@
     <label for="buscaProducto">Buscar producto o sabor</label>
     <input id="buscaProducto" type="search" placeholder="Ejemplo: capri vainilla">
     <button type="button" id="nuevoProducto" style="margin-top:12px">Agregar producto</button>
-    <p class="sub" style="margin-top:12px">Toca un sabor para marcarlo agotado o disponible. Los cambios quedan solo en este asistente.</p>
+    <label class="opcion" style="margin-top:8px"><input type="checkbox" id="llevaInventario"><span><b>Llevar inventario</b><span class="sub">Escribes cuántas unidades hay de cada sabor, color o talla. Se descuentan cuando PagoVox confirma el pago o cuando marcas el pedido como «Cobrado». En 0 queda agotado.</span></span></label>
+    <p class="sub" id="ayudaProductos" style="margin-top:8px"></p>
     <div id="estadoProductos"></div>
     <div class="filtros">
       <div><label for="catProductos">Categoría</label><select id="catProductos"><option value="">Todas</option></select></div>
@@ -214,7 +215,7 @@
     const filas = [];
     // La base entrega máximo 1.000 por consulta.
     for (;;) {
-      const { data, error } = await cliente.from('productos').select('id,nombre,presentacion,precio,disponible,categoria_oficial,foto,foto_general').eq('agente_id', agente.id).order('nombre').order('id').range(filas.length, filas.length + 999);
+      const { data, error } = await cliente.from('productos').select('id,nombre,presentacion,precio,disponible,cantidad,categoria_oficial,foto,foto_general').eq('agente_id', agente.id).order('nombre').order('id').range(filas.length, filas.length + 999);
       if (error) { console.error(error); document.getElementById('listaProductos').innerHTML = '<p class="error">No se pudo cargar el catálogo. Recarga la página.</p>'; return; }
       filas.push(...data);
       if (data.length < 1000) break;
@@ -242,6 +243,9 @@
   }
 
   function pintarProductos() {
+    const lleva = !!agente.lleva_inventario, cuenta = (p) => lleva && p.cantidad != null;
+    document.getElementById('llevaInventario').checked = lleva;
+    document.getElementById('ayudaProductos').textContent = lleva ? 'Toca un producto que tenga número para cambiar la cantidad. Para ponerle cantidad a otro, toca «Editar».' : 'Toca un sabor, color o talla para marcarlo agotado o disponible. Los cambios quedan solo en este asistente.';
     const palabras = sinTildes(document.getElementById('buscaProducto').value).split(/\s+/).filter(Boolean);
     const cat = document.getElementById('catProductos').value, orden = document.getElementById('ordenProductos').value;
     const base = grupos.filter((g) => palabras.every((w) => g.texto.includes(w)) && (!cat || g.cats.has(cat)));
@@ -256,13 +260,21 @@
     document.getElementById('listaProductos').innerHTML = hay.slice(0, visibles).map((g) => {
       const precios = [...new Set(g.ps.map((p) => Number(p.precio)))].sort((a, b) => a - b);
       const conSabor = g.ps.some((p) => p.presentacion), varios = precios.length > 1;
-      const boton = (p, texto) => `<button type="button" class="sabor${p.disponible ? '' : ' agotado'}" data-cambiar="${p.id}" aria-label="${escapar(texto)}, ${p.disponible ? 'disponible. Marcar agotado' : 'agotado. Marcar disponible'}">${escapar(texto)}${varios ? ' ' + pesos(p.precio) : ''}${p.disponible ? '' : ' (agotado)'}</button>`;
-      const sabores = conSabor ? g.ps.map((p) => boton(p, p.presentacion || 'Sin sabor')).join('') : g.ps.map((p) => `<button type="button" class="sabor${p.disponible ? '' : ' agotado'}" data-cambiar="${p.id}">${p.disponible ? 'Disponible' : 'Agotado'}</button>`).join('');
+      // Con inventario, el que tiene cantidad abre la ventana para cambiarla; los demás se prenden y apagan de un toque.
+      const boton = (p, texto, dicho) => `<button type="button" class="sabor${p.disponible ? '' : ' agotado'}" ${cuenta(p) ? 'data-editar' : 'data-cambiar'}="${p.id}" aria-label="${escapar(dicho || texto)}, ${cuenta(p) ? `hay ${p.cantidad}. Cambiar cantidad` : p.disponible ? 'disponible. Marcar agotado' : 'agotado. Marcar disponible'}">${escapar(texto)}${varios && conSabor ? ' ' + pesos(p.precio) : ''}${cuenta(p) ? `: ${p.cantidad}` : p.disponible || !conSabor ? '' : ' (agotado)'}</button>`;
+      const sabores = g.ps.map((p) => conSabor ? boton(p, p.presentacion || 'Sin sabor') : boton(p, cuenta(p) ? 'Quedan' : p.disponible ? 'Disponible' : 'Agotado', g.nombre)).join('');
       const repetido = !conSabor && g.ps.length > 1 ? `<span class="fuerte ocre">Está ${g.ps.length} veces</span>` : '';
       return `<div class="prod con-mini">${miniatura(fotoDeGrupo(g))}<div class="cuerpo"><div class="linea1"><span>${escapar(g.nombre)}</span><span class="precio">${varios ? 'Desde ' : ''}${pesos(precios[0])}</span></div><div class="sabores">${sabores}<button type="button" class="texto lapiz" data-editar="${g.ps[0].id}" aria-label="Editar ${escapar(g.nombre)}">Editar</button></div>${repetido}</div></div>`;
     }).join('') || `<p class="sub">${grupos.length ? 'Ningún producto coincide con esos filtros.' : 'Ninguno todavía.'}</p>`;
     document.getElementById('masProductos').hidden = hay.length <= visibles;
   }
+  document.getElementById('llevaInventario').addEventListener('change', async (e) => {
+    const si = e.target.checked; e.target.disabled = true;
+    const { data, error } = await cliente.from('agentes').update({ lleva_inventario: si }).eq('id', agente.id).select('id');
+    if (error || !data.length) { console.error(error); e.target.checked = !si; avisar('No se pudo cambiar. Revisa tu internet e inténtalo otra vez.', true); }
+    else { agente.lleva_inventario = si; await cargarProductos(); avisar(si ? 'Listo. Ahora pon las cantidades en «Editar».' : 'Listo. Ya no se cuentan cantidades.'); }
+    e.target.disabled = false;
+  });
   document.getElementById('buscaProducto').addEventListener('input', () => { visibles = 100; pintarProductos(); });
   for (const id of ['catProductos', 'ordenProductos']) document.getElementById(id).addEventListener('change', () => { visibles = 100; pintarProductos(); });
   document.getElementById('estadoProductos').addEventListener('click', (e) => {
