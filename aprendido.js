@@ -67,7 +67,7 @@ function delMensaje(id) {
   const parte = (m.texto.split(/Pendientes por confirmar:?\*?/)[1] || '').split(/\n\s*\n/)[0], unicas = new Set();
   const limpia = (t) => t.replace(/\[(audio|foto)\]/g, '').replace(/^[\s•*-]*(\d+|un|una)?\s*(paquetes?|pq|cajas?|cj|unidades?|und|x)?\s+(de\s+)?/i, (x) => /\d|•|\b(un|una)\b/i.test(x) ? '' : x).replace(/\s*\(\d[^)]*\)\s*$/, '').replace(/\s+/g, ' ').trim();
   const nueva = (t) => { const k = claveFrase(t); if (k.length < 2 || t.length > 80 || unicas.has(k)) return false; unicas.add(k); return true; };
-  const dudas = parte.split('\n').map((l) => /^\s*•\s*(.+?)\s*→\s*(.+)$/.exec(l)).filter(Boolean).map((x) => ({ t: limpia('• ' + x[1]), pista: x[2] })).filter((d) => nueva(d.t));
+  const dudas = parte.split(/\n(?=\s*•)/).map((l) => /^\s*•\s*(.+?)\s*→\s*([\s\S]+)$/.exec(l)).filter(Boolean).map((x) => ({ t: limpia('• ' + x[1]), pista: x[2] })).filter((d) => nueva(d.t));
   let j = i - 1; while (j >= 0 && E.msgs[j].autor !== 'cliente') j--;
   const del = []; for (; j >= 0 && E.msgs[j].autor === 'cliente'; j--) del.unshift(E.msgs[j].texto || '');
   const otras = del.join('\n').split(/\n|,|;|\s+y\s+(?=\d)/).filter((l) => /\p{L}{2}/u.test(l)).map((l) => ({ t: limpia(l) })).filter((d) => d.t.split(' ').length <= 8 && nueva(d.t)).slice(0, 20);
