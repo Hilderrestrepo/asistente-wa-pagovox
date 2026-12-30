@@ -186,3 +186,5 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 .saludo-nuevo { margin: 10px -8px; padding: 12px 8px; border: 2px solid var(--azul); border-radius: 12px; }
 .fila-pedidos { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-top: 22px; padding-top: 18px; border-top: 1px solid #e6e8f0; }
 .fila-pedidos h2 { margin: 0; }
+.nav .instalar-menu { flex: none; min-height: 42px; padding: 9px 12px; line-height: 1.25; background: var(--celeste); color: var(--tinta); font-weight: 700; }
+@media (max-width: 800px) { .chat-abierto .instalar-menu { display: none; } }

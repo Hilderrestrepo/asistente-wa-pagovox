@@ -58,8 +58,9 @@ function pintarMenu(actual) {
   $('#menu').className = 'nav';
   $('#menu').innerHTML = `<div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="abrir-menu" data-menu aria-expanded="false" aria-controls="secciones">Menú</button></div>
     <div id="estadoBot" hidden></div>
-    <div class="sec" id="secciones">${MENU.map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-instalar hidden></button><button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
-    <div class="pie"><p id="negocio"></p><button type="button" data-instalar hidden></button><button type="button" data-salir>Cerrar sesión</button></div>`;
+    <button type="button" class="instalar-menu" data-instalar hidden></button>
+    <div class="sec" id="secciones">${MENU.map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
+    <div class="pie"><p id="negocio"></p><button type="button" data-salir>Cerrar sesión</button></div>`;
   marcarMenu(actual); pintarInstalar();
 }
 function marcarMenu(actual) {
@@ -210,28 +211,35 @@ document.addEventListener('submit', async (e) => {
 // Instalar el panel como aplicación. Chrome muestra su aviso cuando quiere; este botón está siempre.
 const UA = navigator.userAgent, esIphone = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), esAndroid = /Android/.test(UA);
 const abiertaComoApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// La marca queda en este navegador: así el botón no vuelve a salir después de instalar. Si la quitan, Chrome avisa y vuelve.
+const marcaInstalada = (si) => { try { si ? localStorage.setItem('instalada', '1') : localStorage.removeItem('instalada'); } catch (_) { /* sin guardado local */ } };
+const quedoInstalada = () => { avisoInstalar = null; yaInstalada = true; marcaInstalada(true); pintarInstalar(); $('#dlgInstalar')?.close(); };
 let avisoInstalar = null, yaInstalada = abiertaComoApp();
+if (yaInstalada) marcaInstalada(true); else try { yaInstalada = localStorage.getItem('instalada') === '1'; } catch (_) { /* sin guardado local */ }
 function pintarInstalar() {
-  // En computador solo sale si el navegador deja instalar.
-  document.querySelectorAll('[data-instalar]').forEach((b) => { b.hidden = yaInstalada || !(avisoInstalar || esAndroid || esIphone); b.textContent = esAndroid || esIphone ? 'Instalar en mi celular' : 'Instalar en este computador'; });
+  document.querySelectorAll('[data-instalar]').forEach((b) => { b.hidden = yaInstalada; b.textContent = esAndroid || esIphone ? 'Instalar en mi celular' : 'Instalar en este computador'; });
 }
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); avisoInstalar = e; yaInstalada = false; pintarInstalar(); });
-addEventListener('appinstalled', () => { avisoInstalar = null; yaInstalada = true; pintarInstalar(); $('#dlgInstalar')?.close(); avisar('Instalada. Búscala entre tus aplicaciones.'); });
-navigator.getInstalledRelatedApps?.().then((l) => { if (l.length && !avisoInstalar) { yaInstalada = true; pintarInstalar(); } }).catch(() => {});
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); avisoInstalar = e; yaInstalada = false; marcaInstalada(false); pintarInstalar(); });
+addEventListener('appinstalled', () => { quedoInstalada(); avisar('Instalada. Búscala entre tus aplicaciones.'); });
+navigator.getInstalledRelatedApps?.().then((l) => { if (l.length && !avisoInstalar) quedoInstalada(); }).catch(() => {});
 function explicarInstalar() {
   let d = $('#dlgInstalar');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgInstalar'; document.body.append(d); }
   const enlace = location.origin + '/registro.html';
   const enChrome = `intent://${location.host}/registro.html#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(enlace)};end`;
-  d.innerHTML = `<h2>Instalar en mi celular</h2>${esIphone
+  const movil = esIphone || esAndroid, edge = /Edg\//.test(UA), chromium = !!navigator.userAgentData?.brands?.some((x) => x.brand === 'Chromium') || /Chrome\//.test(UA);
+  const enPc = !chromium ? '<p>Este navegador no deja instalar aplicaciones. Copia el enlace y ábrelo en <b>Chrome</b> o en <b>Edge</b>.</p>'
+    : `<ol><li>Toca los <b>tres puntos</b> de arriba a la derecha del navegador.</li><li>Entra a ${edge ? '<b>Aplicaciones</b>. Si no la ves, está en <b>Más herramientas</b>' : '<b>Transmitir, guardar y compartir</b>'}.</li><li>Toca <b>${edge ? 'Instalar este sitio como una aplicación' : 'Instalar página como app'}</b>.</li></ol><p class="sub">Si dice «Abrir en Asistente WA», ya la tienes: búscala en el menú de Inicio. Si no sale nada de esto, revisa que no sea una ventana de incógnito.</p>`;
+  d.innerHTML = `<h2>${movil ? 'Instalar en mi celular' : 'Instalar en este computador'}</h2>${!movil ? enPc : esIphone
     ? '<p>En iPhone se hace desde Safari:</p><ol><li>Abre esta página en <b>Safari</b>. Si la abriste desde otra aplicación, copia el enlace y pégalo allá.</li><li>Toca el botón <b>Compartir</b>, el cuadro con la flecha hacia arriba.</li><li>Toca <b>Agregar a inicio</b>.</li></ol>'
     : `<p>Esta ventana no deja instalar directamente. Hazlo así:</p><ol><li>Toca <b>Abrir en Chrome</b>. Si ya estás en Chrome, sigue al paso 2.</li><li>Toca los <b>tres puntos</b> de arriba a la derecha.</li><li>Toca <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</li></ol><p class="sub">Si dice «Abrir Asistente WA», ya la tienes instalada.</p>`}
-    <div class="botones">${esIphone ? '' : `<a class="boton" href="${escapar(enChrome)}">Abrir en Chrome</a>`}<button type="button" class="${esIphone ? '' : 'claro'}" data-copiarenlace="${escapar(enlace)}">Copiar enlace</button><button type="button" class="texto" data-cerrarinstalar>Cerrar</button></div>`;
+    <div class="botones">${esAndroid ? `<a class="boton" href="${escapar(enChrome)}">Abrir en Chrome</a>` : ''}<button type="button" class="${esAndroid || (!movil && chromium) ? 'claro' : ''}" data-copiarenlace="${escapar(enlace)}">Copiar enlace</button><button type="button" class="claro" data-yainstalada>Ya la instalé</button><button type="button" class="texto" data-cerrarinstalar>Cerrar</button></div>`;
   if (!d.open) d.showModal();
 }
 document.addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-instalar],[data-copiarenlace],[data-cerrarinstalar]'); if (!b) return;
+  const b = e.target.closest('[data-instalar],[data-copiarenlace],[data-cerrarinstalar],[data-yainstalada]'); if (!b) return;
   if ('cerrarinstalar' in b.dataset) return $('#dlgInstalar').close();
+  if ('yainstalada' in b.dataset) return quedoInstalada();
   if (b.dataset.copiarenlace) { try { await navigator.clipboard.writeText(b.dataset.copiarenlace); b.textContent = 'Enlace copiado'; } catch (_) { b.textContent = b.dataset.copiarenlace; } return; }
   if (!avisoInstalar) return explicarInstalar();
   const a = avisoInstalar; avisoInstalar = null; // solo se puede usar una vez
