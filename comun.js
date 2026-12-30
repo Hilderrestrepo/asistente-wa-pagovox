@@ -264,7 +264,7 @@ function explicarAlPrender() {
   let d = $('#dlgAlPrender');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgAlPrender'; document.body.append(d); }
   const casilla = '<i class="chulo">✓</i>';
-  d.innerHTML = `<h2>Inicio automático</h2><p>Haz que el Asistente se abra solo cada vez que prendas este computador. Así no tienes que acordarte de abrirlo: queda listo para avisarte cuando un cliente te necesite.</p><p><b>Se activa una sola vez, con estos 3 pasos:</b></p>
+  d.innerHTML = `<h2>Inicio automático</h2><p>Haz que el Asistente se abra solo cada vez que prendas este computador. Así no tienes que acordarte de abrirlo: queda listo para avisarte cuando un cliente te necesite.</p><p><b>Se activa una sola vez, con estos ${edge ? 4 : 3} pasos:</b></p>
     <ol><li>Copia esta dirección:<div class="copiar-dir"><code>${dir}</code><button type="button" data-alprender="copiar" data-dir="${dir}">Copiar</button></div></li>
     <li>Abre <b>${nav}</b>, haz clic en la barra de arriba, donde se escriben las páginas, pega con <b>Ctrl + V</b> y dale <b>Enter</b>.</li>
     ${edge ? '<li>Busca <b>Asistente WA</b>, toca los <b>tres puntos</b> y entra a sus detalles o a administrar la aplicación.</li><li>Activa <b>Inicio automático al iniciar sesión</b>. El nombre puede cambiar un poco.</li></ol>'
