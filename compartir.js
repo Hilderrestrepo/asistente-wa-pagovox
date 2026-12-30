@@ -27,7 +27,7 @@ function filasCompartir() {
 }
 function pintarCompartir() {
   const n = COM.files.length, foto = COM.files.find((f) => f.type.startsWith('image/'));
-  ventana.innerHTML = `<div class="compartir"><h2>¿A quién se lo envías?</h2>${foto ? `<img class="vista" src="${URL.createObjectURL(foto)}" alt="Lo que vas a enviar">` : ''}${n ? '' : `<p class="mensaje error" role="alert">El otro programa no entregó el archivo${COM.texto ? ', solo este texto' : ''}. Descárgalo y arrástralo al chat.</p>`}<p class="sub">${n ? (n === 1 ? '📄 ' + escapar(COM.files[0].name) : `📄 ${n} archivos`) : escapar(COM.texto.slice(0, 120))}${COM.detalle ? `<br><small>Detalle: ${escapar(COM.detalle)}</small>` : ''}</p>
+  ventana.innerHTML = `<div class="compartir"><h2>¿A quién se lo envías?</h2>${foto ? `<img class="vista" src="${URL.createObjectURL(foto)}" alt="Lo que vas a enviar">` : ''}${n ? '' : `<p class="mensaje error" role="alert">No llegó el archivo${COM.texto ? ', solo este texto' : ''}. Descárgalo y arrástralo al chat.</p>`}<p class="sub">${n ? (n === 1 ? '📄 ' + escapar(COM.files[0].name) : `📄 ${n} archivos`) : escapar(COM.texto.slice(0, 120))}${COM.detalle ? `<br><small>Detalle: ${escapar(COM.detalle)}</small>` : ''}</p>
     <label for="buscaCompartir">Buscar</label><input id="buscaCompartir" type="search" placeholder="Nombre o celular" autocomplete="off"><div id="filasCompartir">${filasCompartir()}</div>
     <button type="button" class="claro" data-cerrar>Cancelar</button></div>`;
 }
