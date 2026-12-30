@@ -88,6 +88,7 @@
   <div class="tarjeta" data-seccion="ignorados"><div id="zonaIgnorados"><p class="sub">Cargando…</p></div></div>
   <div class="tarjeta funciones" data-seccion="funciones"><div id="zonaFunciones"><p class="sub">Cargando…</p></div></div>
   <div class="tarjeta conector" data-seccion="conector"><div id="zonaConector"><p class="sub">Cargando…</p></div></div>
+  <div data-seccion="frases" id="zonaSaludos"></div>
   <div data-seccion="frases" id="zonaFrases"><p class="sub">Cargando…</p></div>
   <div data-seccion="plan" id="zonaPlan"></div>
   <div class="tarjeta" data-seccion="negocios"><details class="guia"><summary>Qué trae cada plan</summary><p class="sub">Marca las funciones de cada plan. Se guarda de una vez.</p><div id="zonaReparto"><p class="sub">Cargando…</p></div></details></div>
@@ -116,6 +117,7 @@
 <script src="negocios.js"></script>
 <script src="voz-admin.js"></script>
 <script src="voz-frases.js"></script>
+<script src="voz-saludos.js"></script>
 <script src="edicion.js"></script>
 <script src="ayuda.js"></script>
 <script src="timbre.js"></script>
@@ -165,7 +167,7 @@
     if (k === 'negocios' && agente) { cargarNegocios(); pintarReparto(); }
     if (k === 'funciones' && agente) pintarFunciones();
     if (k === 'conector' && agente) pintarConector();
-    if (k === 'frases' && agente) cargarFrases().catch((e) => console.error(e));
+    if (k === 'frases' && agente) { cargarSaludos().catch((e) => console.error(e)); cargarFrases().catch((e) => console.error(e)); }
     if (k === 'conexion' && agente) cargarUso();
   }
   window.addEventListener('hashchange', verSeccion);
