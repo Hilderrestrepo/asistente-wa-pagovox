@@ -183,3 +183,4 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 
 /* Conectar tu IA */
 .conector #zonaConector,.permiso #zona{padding:18px}.conector h2{margin:22px 0 6px}.conectado{padding:10px 0;border-bottom:1px solid #e6e8f0}.conector ol{margin:8px 0;padding-left:20px}.boton-ia{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--azul);color:#fff;font-weight:700;text-decoration:none}.permiso{max-width:520px;margin:0 auto}.permiso p{margin-bottom:10px}
+.saludo-nuevo { margin: 10px -8px; padding: 12px 8px; border: 2px solid var(--azul); border-radius: 12px; }

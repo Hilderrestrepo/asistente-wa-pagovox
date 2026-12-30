@@ -1,5 +1,5 @@
 // «Saludos» dentro de Mis frases en audio: secciones por ocasión, con precargados que no se borran y los propios del negocio.
-let SALUDOS = null;
+let SALUDOS = null, SALUDO_NUEVO = null; // el recién creado, para mostrar dónde quedó
 const BORRADOR_SALUDO = {}; // textos sin guardar, para no perderlos al repintar
 const OCASIONES = [['dias', 'Buenos días'], ['tardes', 'Buenas tardes'], ['noches', 'Buenas noches'], ['hola', 'Hola']];
 
@@ -12,7 +12,8 @@ function tarjetaSaludo(s) {
   const edita = s.propio || SALUDOS.admin, texto = BORRADOR_SALUDO[s.id] ?? s.texto, cambio = texto.trim() !== s.texto;
   const [color, estado] = !s.grabada || cambio ? ['ocre', 'Falta oírlo'] : s.aprobada ? ['verde', 'Aprobado'] : ['ocre', 'Falta aprobarlo'];
   const encabezado = `<p class="fuerte ${color}">${estado}<span class="sub"> · ${s.como_estas ? 'cuando preguntan «¿cómo estás?»' : 'saludo solo'} · ${s.propio ? 'tuyo' : 'precargado'}</span></p>`;
-  return `<form class="prod" data-saludo="${s.id}">${encabezado}
+  const recien = s.id === SALUDO_NUEVO && !s.aprobada;
+  return `<form class="prod${recien ? ' saludo-nuevo' : ''}" data-saludo="${s.id}">${recien ? '<p class="fuerte verde">Quedó guardado aquí. Óyelo y toca Aprobar.</p>' : ''}${encabezado}
     ${edita ? `<label class="oculto" for="sa_${s.id}">Lo que dice</label><textarea id="sa_${s.id}" name="texto" maxlength="200" rows="2">${escapar(texto)}</textarea>` : `<p>${escapar(s.texto)}</p>`}
     <div class="botones"><button type="submit" class="claro">Oír</button>${edita && s.grabada && !s.aprobada && !cambio ? '<button type="button" data-saludoaccion="aprobar">Aprobar</button>' : ''}${edita && s.aprobada ? '<button type="button" class="claro" data-saludoaccion="pausar">Dejar de enviar</button>' : ''}${s.propio ? '<button type="button" class="claro rojo" data-saludoaccion="borrar">Borrar</button>' : ''}</div>
     <p class="mensaje" role="status"></p></form>`;
@@ -57,8 +58,13 @@ document.addEventListener('submit', (e) => {
   conFrase(e.target.querySelector('[type=submit]'), e.target.querySelector('.mensaje'), 'Preparando el audio…', async () => {
     await sonarSaludo(datos);
     delete BORRADOR_SALUDO[nuevo ? 'nuevo' : id];
+    const antes = new Set(SALUDOS.saludos.map((s) => s.id));
     await cargarSaludos();
-    if (nuevo) { document.querySelector(`[data-ocasion=${datos.seccion}]`).open = true; avisar('Creado. Óyelo y apruébalo en su sección.'); }
+    if (nuevo) {
+      SALUDO_NUEVO = SALUDOS.saludos.find((s) => !antes.has(s.id))?.id ?? null; pintarSaludos();
+      document.querySelector(`[data-ocasion=${datos.seccion}]`).open = true;
+      document.querySelector('.saludo-nuevo')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     await tocarSaludo();
   });
 });
