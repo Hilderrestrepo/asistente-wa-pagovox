@@ -73,6 +73,7 @@ function pintarMenu(actual) {
   $('#menu').innerHTML = `<div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="abrir-menu" data-menu aria-expanded="false" aria-controls="secciones">Menú</button></div>
     <div id="estadoBot" hidden></div>
     <button type="button" class="instalar-menu" data-instalar hidden></button>
+    <button type="button" class="instalar-menu" data-alprender="ver" hidden>Abrir al prender el computador</button>
     <div class="sec" id="secciones">${(EMP ? MENU_EMPLEADO : MENU).map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
     <div class="pie"><p id="negocio"></p><button type="button" data-salir>Cerrar sesión</button></div>`;
   marcarMenu(actual); pintarInstalar();
@@ -241,13 +242,43 @@ document.addEventListener('submit', async (e) => {
 const UA = navigator.userAgent, esIphone = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), esAndroid = /Android/.test(UA);
 const abiertaComoApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 // La marca queda en este navegador: así el botón no vuelve a salir después de instalar. Si la quitan, Chrome avisa y vuelve.
-const marcaInstalada = (si) => { try { si ? localStorage.setItem('instalada', '1') : localStorage.removeItem('instalada'); } catch (_) { /* sin guardado local */ } };
+const marcaInstalada = (si) => { try { if (si) localStorage.setItem('instalada', '1'); else { localStorage.removeItem('instalada'); localStorage.removeItem('al_prender'); } } catch (_) { /* sin guardado local */ } };
 const quedoInstalada = () => { avisoInstalar = null; yaInstalada = true; marcaInstalada(true); pintarInstalar(); $('#dlgInstalar')?.close(); };
 let avisoInstalar = null, yaInstalada = abiertaComoApp();
 if (yaInstalada) marcaInstalada(true); else try { yaInstalada = localStorage.getItem('instalada') === '1'; } catch (_) { /* sin guardado local */ }
 function pintarInstalar() {
   document.querySelectorAll('[data-instalar]').forEach((b) => { b.hidden = yaInstalada; b.textContent = esAndroid || esIphone ? 'Instalar en mi celular' : 'Instalar en este computador'; });
+  pintarAlPrender();
 }
+// Abrir sola al prender el computador. Ninguna página puede activarlo ni abrir chrome://apps: aquí se copia la dirección y se explica.
+function pintarAlPrender() {
+  let listo = false; try { listo = localStorage.getItem('al_prender') === '1'; } catch (_) { /* sin guardado local */ }
+  const sirve = !esAndroid && !esIphone && /Chrome\//.test(navigator.userAgent) && !/CrOS|OPR\//.test(navigator.userAgent);
+  document.querySelectorAll('[data-alprender=ver]').forEach((b) => { b.hidden = !yaInstalada || !sirve || listo; });
+}
+function explicarAlPrender() {
+  const edge = /Edg\//.test(navigator.userAgent), dir = edge ? 'edge://apps' : 'chrome://apps', nav = edge ? 'Edge' : 'Chrome';
+  let d = $('#dlgAlPrender');
+  if (!d) { d = document.createElement('dialog'); d.id = 'dlgAlPrender'; document.body.append(d); }
+  const casilla = '<i class="chulo">✓</i>';
+  d.innerHTML = `<h2>Abrir al prender el computador</h2><p>Se hace una sola vez en este computador.</p>
+    <ol><li>Copia esta dirección:<div class="copiar-dir"><code>${dir}</code><button type="button" data-alprender="copiar" data-dir="${dir}">Copiar</button></div></li>
+    <li>Abre <b>${nav}</b>, haz clic en la barra de arriba, donde se escriben las páginas, pega con <b>Ctrl + V</b> y dale <b>Enter</b>.</li>
+    ${edge ? '<li>Busca <b>Asistente WA</b>, toca los <b>tres puntos</b> y entra a sus detalles o a administrar la aplicación.</li><li>Activa <b>Inicio automático al iniciar sesión</b>. El nombre puede cambiar un poco.</li></ol>'
+    : `<li>Haz <b>clic derecho</b> sobre <b>Asistente WA</b> y marca <b>Ejecutar al inicio</b>, así:</li></ol>
+    <div class="dibujo-apps" role="img" aria-label="Dibujo: menú de Asistente WA con la opción Ejecutar al inicio marcada"><div class="dib-app"><img src="logo-192.png" alt=""><span>Asistente WA</span></div>
+      <div class="dib-menu"><span>Abrir en una ventana ${casilla}</span><span class="esta">Ejecutar al inicio ${casilla}</span><span>Crear acceso directo</span><hr><span>Desinstalar</span></div><b class="dib-flecha">👈 Marca esta</b></div>`}
+    <div class="botones"><button type="button" class="claro" data-alprender="listo">Ya lo activé</button><button type="button" class="texto" data-alprender="cerrar">Cerrar</button></div>`;
+  d.showModal();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-alprender]'); if (!b) return;
+  const q = b.dataset.alprender;
+  if (q === 'ver') explicarAlPrender();
+  if (q === 'cerrar') $('#dlgAlPrender').close();
+  if (q === 'copiar') navigator.clipboard.writeText(b.dataset.dir).then(() => { b.textContent = 'Copiado ✓'; }, () => { b.textContent = 'Escríbela a mano'; });
+  if (q === 'listo') { try { localStorage.setItem('al_prender', '1'); } catch (_) { /* sin guardado local */ } $('#dlgAlPrender').close(); pintarAlPrender(); avisar('Listo. Se abre sola la próxima vez que prendas el computador.'); }
+});
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); avisoInstalar = e; yaInstalada = false; marcaInstalada(false); pintarInstalar(); });
 addEventListener('appinstalled', () => { quedoInstalada(); avisar('Instalada. Búscala entre tus aplicaciones.'); });
 navigator.getInstalledRelatedApps?.().then((l) => { if (l.length && !avisoInstalar) quedoInstalada(); }).catch(() => {});
