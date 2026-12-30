@@ -3,29 +3,50 @@ const AV = { pintado: '', ocupado: false, msg: '', clase: '' };
 const PRUEBA_MS = 3 * 60000;
 const vistoHace = (f) => (Date.now() - new Date(f) < 15 * 60000 ? 'Conectado' : 'Visto ' + cuando(f));
 
-// Aviso por cada pedido de la tienda en línea.
-const PED = { datos: null, ocupado: false };
+// Aviso por cada pedido de la tienda en línea. Cada tienda manda un mensaje distinto: el negocio escribe la frase que siempre trae.
+const PED = { datos: null, ocupado: false }, CAMPOS_PED = 'avisos_pedidos,avisos_pedidos_horario,frase_pedido';
 async function cargarPedidos() {
   const z = $('#zonaPedidos');
-  if (!z || !cliente || !T.agente || PED.ocupado || z.offsetParent === null) return;
-  const { data, error } = await cliente.from('agentes').select('avisos_pedidos,avisos_pedidos_horario').eq('id', T.agente.id).single();
+  if (!z || !cliente || !T.agente || PED.ocupado || z.offsetParent === null || document.activeElement?.id === 'frasePedido') return;
+  const { data, error } = await cliente.from('agentes').select(CAMPOS_PED).eq('id', T.agente.id).single();
   if (error) return console.error(error);
   const igual = JSON.stringify(data) === JSON.stringify(PED.datos) && z.innerHTML; PED.datos = data; if (!igual) pintarPedidos();
 }
-function pintarPedidos(texto = '', bien = true) {
-  const p = PED.datos;
+function pintarPedidos(texto = '', bien = true, escrito = PED.datos.frase_pedido || '') {
+  const p = PED.datos, falta = p.avisos_pedidos && !p.frase_pedido;
   $('#zonaPedidos').innerHTML = `<div class="fila-pedidos"><div><h2>Avisarme cada pedido de la tienda</h2><p class="sub">Suena cuando un cliente te manda por WhatsApp la compra que hizo en tu tienda en línea. Deja de sonar cuando le escribes.</p></div>
     <label class="interruptor"><input type="checkbox" id="avisosPedidos"${p.avisos_pedidos ? ' checked' : ''}><span>${p.avisos_pedidos ? 'Prendido' : 'Apagado'}</span></label></div>
-    ${p.avisos_pedidos ? `<label class="marca-disp"><input type="checkbox" id="avisosPedidosHorario"${p.avisos_pedidos_horario ? ' checked' : ''}> Que suene solo en mi horario</label><p class="sub">Los que lleguen fuera de horario quedan en pantalla, sin sonar.</p>` : ''}
+    ${p.avisos_pedidos ? `<form id="formFrasePedido">${falta ? '<p class="nota">Falta escribir la frase. Mientras tanto no suena.</p>' : ''}<label for="frasePedido">¿Qué dice el mensaje cuando llega un pedido?</label>
+      <input id="frasePedido" maxlength="160" autocomplete="off" placeholder="Acabo de realizar una compra en tu tienda en línea" value="${escapar(escrito)}">
+      <p class="sub">Copia la parte del mensaje de tu tienda que siempre es igual, sin el número del pedido ni los productos.</p>
+      <button type="submit">Guardar frase</button></form>
+      <label class="marca-disp"><input type="checkbox" id="avisosPedidosHorario"${p.avisos_pedidos_horario ? ' checked' : ''}> Que suene solo en mi horario</label><p class="sub">Los que lleguen fuera de horario quedan en pantalla, sin sonar.</p>` : ''}
     <div class="mensaje ${bien ? 'ok' : 'error'}" role="status">${texto}</div>`;
 }
-document.addEventListener('change', async (e) => {
-  const campo = { avisosPedidos: 'avisos_pedidos', avisosPedidosHorario: 'avisos_pedidos_horario' }[e.target.id]; if (!campo) return;
-  const si = e.target.checked; e.target.disabled = true; PED.ocupado = true;
-  const { data, error } = await cliente.from('agentes').update({ [campo]: si }).eq('id', T.agente.id).select('avisos_pedidos,avisos_pedidos_horario');
+async function guardarPedidos(cambios, aviso) {
+  PED.ocupado = true;
+  const { data, error } = await cliente.from('agentes').update(cambios).eq('id', T.agente.id).select(CAMPOS_PED);
   PED.ocupado = false;
   const bien = !error && data?.length; if (bien) PED.datos = data[0]; else console.error(error);
-  pintarPedidos(bien ? 'Guardado.' : 'No se pudo guardar. Inténtalo otra vez.', bien);
+  pintarPedidos(bien ? aviso : 'No se pudo guardar. Inténtalo otra vez.', bien, bien ? undefined : cambios.frase_pedido);
+}
+// Por qué una frase no serviría para reconocer los pedidos.
+function fallaFrase(t) {
+  const f = t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  if (/\d/.test(f)) return 'Quita los números: el del pedido cambia cada vez y no volvería a sonar.';
+  if (f.length < 10 || f.split(' ').length < 3) return 'Escribe una parte más larga, de tres palabras o más. Si es muy corta, sonaría con mensajes que no son pedidos.';
+  return '';
+}
+document.addEventListener('change', (e) => {
+  const campo = { avisosPedidos: 'avisos_pedidos', avisosPedidosHorario: 'avisos_pedidos_horario' }[e.target.id]; if (!campo) return;
+  e.target.disabled = true; guardarPedidos({ [campo]: e.target.checked }, 'Guardado.');
+});
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'formFrasePedido') return;
+  e.preventDefault();
+  const t = $('#frasePedido').value.replace(/\s+/g, ' ').trim(), falla = fallaFrase(t);
+  if (falla) return pintarPedidos(falla, false, t);
+  e.target.querySelector('button').disabled = true; $('#frasePedido').blur(); guardarPedidos({ frase_pedido: t }, 'Guardado. Suena cuando un mensaje traiga esa frase.');
 });
 
 async function cargarAvisos() {
