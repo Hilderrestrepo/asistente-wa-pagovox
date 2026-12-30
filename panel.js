@@ -31,10 +31,12 @@ async function traer() {
   if (prendida('resumen')) { const r = await cliente.rpc('mi_resumen'); if (r.error) console.error(r.error); else E.resumen = r.data; } else E.resumen = null;
   if (E.chat) await traerMensajes();
 }
+let pedida = 0, puesta = 0;
 async function traerMensajes() {
-  const id = E.chat;
-  const m = fallo(await cliente.from('mensajes').select('id,autor,texto,adjuntos,enviado_en,leyendo,origen,empleado').eq('conversacion_id', id).order('enviado_en', { ascending: false }).limit(150));
-  if (id === E.chat) E.msgs = m.reverse();
+  const id = E.chat, mia = ++pedida;
+  const m = fallo(await cliente.from('mensajes').select('id,autor,texto,adjuntos,enviado_en,leyendo,origen,empleado,entrega').eq('conversacion_id', id).order('enviado_en', { ascending: false }).limit(150));
+  if (id !== E.chat || mia < puesta) return; // ya llegó una respuesta más nueva
+  puesta = mia; E.msgs = m.reverse(); recogerEnviados(id, E.msgs);
 }
 
 const grupoDe = (p) => p.entregado_en ? 4 : p.enviado_en ? 2 : p.cobrado_en ? 0 : (p.estado !== 'abierta' || p.pagos.length) ? 1 : 3;
@@ -83,8 +85,8 @@ function verChat() {
   const h = enHumano(c), ped = E.pedidos.find((p) => p.conversacion_id === c.id);
   const estado = !h ? 'Lo atiende el bot' : c.pausa_hasta ? 'Bot en pausa hasta las ' + horaDe(c.pausa_hasta) : EMP ? 'Lo atiende una persona. El bot está en pausa.' : 'Lo atiendes tú. El bot está en pausa.';
   const ms = E.msgs.map((m) => {
-    return `<div class="m ${m.autor}"><div>${quienEscribio(m)}${dentroDelMensaje(m)}${puedeEnsenar(m) ? `<button type="button" class="texto ensenar-bot" data-ensenar="${escapar(m.id)}">🎓 Enseñarle al bot</button>` : ''}<small>${m.autor === 'cliente' ? 'Cliente, ' : ''}${cuando(m.enviado_en)}</small></div></div>`;
-  }).join('');
+    return `<div class="m ${m.autor}"><div>${quienEscribio(m)}${dentroDelMensaje(m)}${puedeEnsenar(m) ? `<button type="button" class="texto ensenar-bot" data-ensenar="${escapar(m.id)}">🎓 Enseñarle al bot</button>` : ''}<small>${m.autor === 'cliente' ? 'Cliente, ' : ''}${cuando(m.enviado_en)}${marcaEntrega(m)}</small></div></div>`;
+  }).join('') + verSalida(c.id);
   const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + (EMP ? '' : `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`)
     : `${compositor(c)}${notaPausa(c, h)}${notaEnvio()}`;
   return `<section class="det" aria-label="Conversación"><header class="cab"><div><button type="button" class="texto volver" data-volver>Volver a los chats</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
@@ -262,17 +264,11 @@ document.addEventListener('input', (ev) => {
 document.addEventListener('submit', (ev) => {
   if (ev.target.id !== 'envio') return;
   ev.preventDefault();
-  const id = E.chat, texto = (E.borrador[id] || '').trim(), antes = E.chats.some((c) => c.id === id && enHumano(c));
+  const id = E.chat, texto = (E.borrador[id] || '').trim();
   if (!texto) return;
-  hacer($('#envio [type=submit]'), async () => {
-    const { data } = await cliente.auth.getSession();
-    const r = await fetch(SUPABASE_URL + '/functions/v1/panel', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + data.session?.access_token }, body: JSON.stringify({ conversacion_id: id, texto }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error('envío'), { amable: j.error });
-    E.borrador[id] = ''; cargarUso();
-    if (j.aviso) avisar(j.aviso, true);
-    else if (j.pausa_hasta && !antes) avisar(`Tomaste la conversación. El bot se calla ${minutosPausa()}.`);
-  });
+  E.borrador[id] = ''; $('#texto').value = '';
+  enviarAlChat(id, [{ texto }]);
+  $('#texto')?.focus({ preventScroll: true }); // en el celular el teclado se queda abierto
 });
 
 (async () => {

@@ -66,21 +66,11 @@ async function terminarVoz() {
   ultimo = ''; pintar();
 }
 
-function enviarVoz(boton) {
-  const id = VOZ.chat, blob = VOZ.blob, antes = E.chats.some((c) => c.id === id && enHumano(c));
+function enviarVoz() {
+  const { chat, blob, url } = VOZ;
   if (!blob) return;
-  hacer(boton, async () => {
-    const { data } = await cliente.auth.getSession();
-    const f = new FormData();
-    f.append('conversacion_id', id);
-    f.append('audio', blob, /mp4/.test(blob.type) ? 'nota.m4a' : 'nota.ogg');
-    const r = await fetch(SUPABASE_URL + '/functions/v1/panel', { method: 'POST', headers: { apikey: SUPABASE_KEY, authorization: 'Bearer ' + data.session?.access_token }, body: f });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error('envío'), { amable: j.error });
-    borrarVoz(); cargarUso();
-    if (j.aviso) avisar(j.aviso, true);
-    else if (j.pausa_hasta && !antes) avisar(`Tomaste la conversación. El bot se calla ${minutosPausa()}.`);
-  });
+  VOZ.url = ''; borrarVoz(); // el audio sigue vivo en el chat
+  enviarAlChat(chat, [{ clase: 'audio', blob, url }]);
 }
 
 document.addEventListener('click', (e) => {
@@ -89,7 +79,7 @@ document.addEventListener('click', (e) => {
   if (que === 'grabar') grabar();
   else if (que === 'parar') parar();
   else if (que === 'borrar') { borrarVoz(); pintar(); }
-  else enviarVoz(b);
+  else enviarVoz();
 });
 
 // El celular graba en WebM; las mismas piezas de Opus se pasan a OGG, sin volver a comprimir.

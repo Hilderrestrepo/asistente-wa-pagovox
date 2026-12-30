@@ -1,5 +1,5 @@
 // Enviar fotos, videos y documentos desde el chat. Se escogen, se revisan y salen uno por uno.
-const ADJ = { chat: null, lista: [], enviando: false };
+const ADJ = { chat: null, lista: [] };
 const ADJ_MAX = 10, CLIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6v11.5a4 4 0 01-8 0V5a2.5 2.5 0 015 0v10.5a1 1 0 01-2 0V6H10v9.5a2.5 2.5 0 005 0V5a4 4 0 00-8 0v12.5a5.5 5.5 0 0011 0V6z"/></svg>';
 const ADJ_ACEPTA = 'image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv';
 const ADJ_TRUCO = 'Envíatelo a ti mismo por WhatsApp, descárgalo de ahí y sube ese.';
@@ -28,7 +28,7 @@ async function alistarAdjunto(f) {
 }
 async function agregarAdjuntos(files) {
   const c = E.chats.find((x) => x.id === E.chat); files = [...files];
-  if (!files.length || !c || E.sec !== 'chats' || ADJ.enviando) return;
+  if (!files.length || !c || E.sec !== 'chats') return;
   if (vencio(c)) return avisar('Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite enviarle archivos hasta que él escriba.', true);
   if (ADJ.chat !== c.id) soltarAdjuntos();
   ADJ.chat = c.id;
@@ -39,38 +39,22 @@ async function agregarAdjuntos(files) {
   pintarAdjuntos();
 }
 function soltarAdjuntos() { ADJ.lista.forEach((a) => a.url && URL.revokeObjectURL(a.url)); ADJ.lista = []; ADJ.chat = null; }
-function pintarAdjuntos(error = '') {
+function pintarAdjuntos() {
   const c = E.chats.find((x) => x.id === ADJ.chat), pie = $('#pieAdjunto')?.value ?? E.borrador[ADJ.chat] ?? '', buenos = ADJ.lista.filter((a) => !a.mal).length;
   ventana.innerHTML = `<div class="adjuntos"><h2>Enviar a ${escapar(nombreDe(c))}</h2>
-    <ul>${ADJ.lista.map((a) => `<li class="${a.mal ? 'mal' : ''}">${a.url && a.clase === 'imagen' ? `<img src="${a.url}" alt="">` : a.url ? `<video src="${a.url}" muted playsinline preload="metadata"></video>` : `<span class="icono" aria-hidden="true">${a.clase === 'documento' ? '📄' : '⚠️'}</span>`}<span class="cuerpo"><b>${escapar(a.nombre)}</b><small>${a.mal ? escapar(a.mal) : pesoDe(a.peso)}</small></span><button type="button" class="texto" data-adjquitar="${a.id}" aria-label="Quitar ${escapar(a.nombre)}"${ADJ.enviando ? ' disabled' : ''}>Quitar</button></li>`).join('')}</ul>
-    ${ADJ.lista.length < ADJ_MAX ? `<button type="button" class="texto" data-adjuntar${ADJ.enviando ? ' disabled' : ''}>Agregar otro</button>` : ''}
-    <label for="pieAdjunto">Mensaje (opcional)</label><textarea id="pieAdjunto" maxlength="1000"${ADJ.enviando ? ' disabled' : ''}>${escapar(pie.slice(0, 1000))}</textarea>
-    <p class="nota-envio">${buenos === 1 ? 'Cuenta como un mensaje' : `Son ${buenos} archivos: cuentan como ${buenos} mensajes`}${EMP ? '' : ' de tu plan'}.</p><p class="mensaje error" role="alert">${escapar(error)}</p>
-    <div class="botones"><button type="button" data-adjenviar${!buenos || ADJ.enviando ? ' disabled' : ''}>Enviar</button><button type="button" class="claro" data-adjcancelar${ADJ.enviando ? ' disabled' : ''}>Cancelar</button></div></div>`;
+    <ul>${ADJ.lista.map((a) => `<li class="${a.mal ? 'mal' : ''}">${a.url && a.clase === 'imagen' ? `<img src="${a.url}" alt="">` : a.url ? `<video src="${a.url}" muted playsinline preload="metadata"></video>` : `<span class="icono" aria-hidden="true">${a.clase === 'documento' ? '📄' : '⚠️'}</span>`}<span class="cuerpo"><b>${escapar(a.nombre)}</b><small>${a.mal ? escapar(a.mal) : pesoDe(a.peso)}</small></span><button type="button" class="texto" data-adjquitar="${a.id}" aria-label="Quitar ${escapar(a.nombre)}">Quitar</button></li>`).join('')}</ul>
+    ${ADJ.lista.length < ADJ_MAX ? `<button type="button" class="texto" data-adjuntar>Agregar otro</button>` : ''}
+    <label for="pieAdjunto">Mensaje (opcional)</label><textarea id="pieAdjunto" maxlength="1000">${escapar(pie.slice(0, 1000))}</textarea>
+    <p class="nota-envio">${buenos === 1 ? 'Cuenta como un mensaje' : `Son ${buenos} archivos: cuentan como ${buenos} mensajes`}${EMP ? '' : ' de tu plan'}.</p>
+    <div class="botones"><button type="button" data-adjenviar${buenos ? '' : ' disabled'}>Enviar</button><button type="button" class="claro" data-adjcancelar>Cancelar</button></div></div>`;
 }
-async function enviarAdjuntos() {
-  const id = ADJ.chat, antes = E.chats.some((c) => c.id === id && enHumano(c)), van = ADJ.lista.filter((a) => !a.mal);
-  if (!van.length || ADJ.enviando || E.ocupado) return;
-  let pie = $('#pieAdjunto').value.trim(), error = '', ultima = null, n = 0;
-  if (E.borrador[id]) E.borrador[id] = ''; // ese texto ya va con el archivo
-  ADJ.enviando = E.ocupado = true; pintarAdjuntos(); 
-  for (const a of van) {
-    $('[data-adjenviar]').textContent = van.length > 1 ? `Enviando ${n + 1} de ${van.length}…` : 'Enviando…';
-    try {
-      const { data } = await cliente.auth.getSession(), f = new FormData();
-      f.append('conversacion_id', id); if (pie) f.append('texto', pie);
-      f.append('archivo', a.blob, a.clase === 'imagen' ? 'foto.jpg' : a.nombre);
-      const r = await fetch(SUPABASE_URL + '/functions/v1/panel', { method: 'POST', headers: { apikey: SUPABASE_KEY, authorization: 'Bearer ' + data.session?.access_token }, body: f }), j = await r.json().catch(() => ({}));
-      if (!r.ok) throw Object.assign(new Error('archivo ' + r.status), { amable: j.error });
-      ultima = j; n++; pie = ''; $('#pieAdjunto').value = '';
-      if (a.url) URL.revokeObjectURL(a.url); ADJ.lista = ADJ.lista.filter((x) => x !== a);
-    } catch (e) { console.error(e); error = e.amable || 'No se pudo enviar. Revisa tu internet e inténtalo otra vez.'; break; }
-  }
-  ADJ.enviando = E.ocupado = false; cargarUso();
-  if (error) pintarAdjuntos((n ? `${n === 1 ? 'Se envió 1' : `Se enviaron ${n}`}. ` : '') + error);
-  else { soltarAdjuntos(); ventana.close(); avisar(ultima?.aviso || (n === 1 ? 'Enviado.' : `Se enviaron los ${n} archivos.`) + (ultima?.pausa_hasta && !antes ? ` El bot se calla ${minutosPausa()}.` : ''), !!ultima?.aviso); }
-  try { await traer(); } catch (e) { console.error(e); }
-  ultimo = ''; pintar(!error);
+function enviarAdjuntos() {
+  const id = ADJ.chat, van = ADJ.lista.filter((a) => !a.mal), pie = $('#pieAdjunto').value.trim();
+  if (!van.length) return;
+  E.borrador[id] = ''; // ese texto ya va con el primer archivo
+  if ($('#texto')) $('#texto').value = '';
+  ADJ.lista = []; ADJ.chat = null; ventana.close();
+  enviarAlChat(id, van.map((a, i) => ({ texto: i ? '' : pie, blob: a.blob, clase: a.clase, nombre: a.nombre, url: a.url })));
 }
 function escogerAdjuntos() {
   const i = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: ADJ_ACEPTA, id: 'escogerAdjunto', hidden: true });
@@ -91,10 +75,9 @@ document.addEventListener('click', async (e) => {
   ventana.innerHTML = (!u ? '<p style="margin-bottom:14px">Este archivo ya no está guardado. Puedes verlo en WhatsApp.</p>' : d.clase === 'video' ? `<video src="${escapar(u)}" controls playsinline style="display:block;max-width:100%;max-height:70vh;margin-bottom:14px"></video>` : `<h2 style="overflow-wrap:anywhere">${escapar(d.nombre)}</h2><p style="margin:12px 0"><a class="boton" href="${escapar(u)}&download=${encodeURIComponent(d.nombre)}">Descargar</a></p>`) + '<button type="button" class="claro" data-cerrar>Cerrar</button>';
   ventana.showModal();
 });
-ventana.addEventListener('cancel', (e) => { if (ADJ.enviando) e.preventDefault(); });
-ventana.addEventListener('close', () => { if (ADJ.chat && !ADJ.enviando) soltarAdjuntos(); });
+ventana.addEventListener('close', () => { if (ADJ.chat) soltarAdjuntos(); });
 // En el computador también se puede pegar una captura o arrastrar los archivos al chat.
 document.addEventListener('paste', (e) => { if (e.clipboardData?.files.length && E.chat && E.sec === 'chats' && (!ventana.open || ADJ.chat)) { e.preventDefault(); agregarAdjuntos(e.clipboardData.files); } });
-const sobreElChat = (e) => E.chat && E.sec === 'chats' && !ADJ.enviando && [...(e.dataTransfer?.types || [])].includes('Files');
+const sobreElChat = (e) => E.chat && E.sec === 'chats' && [...(e.dataTransfer?.types || [])].includes('Files');
 document.addEventListener('dragover', (e) => { if (sobreElChat(e)) e.preventDefault(); });
 document.addEventListener('drop', (e) => { if (sobreElChat(e)) { e.preventDefault(); agregarAdjuntos(e.dataTransfer.files); } });
