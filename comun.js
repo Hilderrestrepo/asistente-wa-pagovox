@@ -74,6 +74,7 @@ function pintarMenu(actual) {
     <div id="estadoBot" hidden></div>
     <button type="button" class="instalar-menu" data-instalar hidden></button>
     <button type="button" class="instalar-menu" data-alprender="ver" hidden>Inicio automático</button>
+    <button type="button" class="instalar-menu" data-instalar="edge" hidden>Pasar a Edge (recomendado)</button>
     <div class="sec" id="secciones">${(EMP ? MENU_EMPLEADO : MENU).map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
     <div class="pie"><p id="negocio"></p><button type="button" data-salir>Cerrar sesión</button></div>`;
   marcarMenu(actual); pintarInstalar();
@@ -247,10 +248,14 @@ const abiertaComoApp = () => matchMedia('(display-mode: standalone)').matches ||
 // La marca queda en este navegador: así el botón no vuelve a salir después de instalar. Si la quitan, Chrome avisa y vuelve.
 const marcaInstalada = (si) => { try { if (si) localStorage.setItem('instalada', '1'); else { localStorage.removeItem('instalada'); localStorage.removeItem('al_prender'); } } catch (_) { /* sin guardado local */ } };
 const quedoInstalada = () => { avisoInstalar = null; yaInstalada = true; marcaInstalada(true); pintarInstalar(); $('#dlgInstalar')?.close(); };
+const convieneEdge = /Windows NT/.test(UA) && !/Edg\//.test(UA);
 let avisoInstalar = null, yaInstalada = abiertaComoApp();
 if (yaInstalada) marcaInstalada(true); else try { yaInstalada = localStorage.getItem('instalada') === '1'; } catch (_) { /* sin guardado local */ }
 function pintarInstalar() {
-  document.querySelectorAll('[data-instalar]:not([data-instalar=aqui])').forEach((b) => { b.hidden = yaInstalada; b.textContent = esAndroid || esIphone ? 'Instalar en mi celular' : 'Instalar en este computador'; });
+  document.querySelectorAll('[data-instalar=""]').forEach((b) => { b.hidden = yaInstalada; b.textContent = esAndroid || esIphone ? 'Instalar en mi celular' : 'Instalar en este computador'; });
+  // Al que ya la tiene con Chrome se le ofrece pasarse, hasta que diga que no.
+  let no = false; try { no = localStorage.getItem('sin_edge') === '1'; } catch (_) { /* sin guardado local */ }
+  document.querySelectorAll('[data-instalar=edge]').forEach((b) => { b.hidden = !yaInstalada || !convieneEdge || no; });
   pintarAlPrender();
 }
 // Abrir sola al prender el computador. Ninguna página puede activarlo ni abrir chrome://apps: aquí se copia la dirección y se explica.
@@ -283,7 +288,7 @@ document.addEventListener('click', (e) => {
   if (q === 'listo') { try { localStorage.setItem('al_prender', '1'); } catch (_) { /* sin guardado local */ } $('#dlgAlPrender').close(); pintarAlPrender(); avisar('Listo. Se abre sola la próxima vez que prendas el computador.'); }
 });
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); avisoInstalar = e; yaInstalada = false; marcaInstalada(false); pintarInstalar(); });
-addEventListener('appinstalled', () => { quedoInstalada(); avisar('Instalada. Búscala entre tus aplicaciones.'); });
+addEventListener('appinstalled', () => { quedoInstalada(); avisar('Instalada. Búscala entre tus aplicaciones.'); setTimeout(explicarQuitar, 1500); });
 navigator.getInstalledRelatedApps?.().then((l) => { if (l.length && !avisoInstalar) quedoInstalada(); }).catch(() => {});
 function explicarInstalar() {
   let d = $('#dlgInstalar');
@@ -300,16 +305,33 @@ function explicarInstalar() {
   if (!d.open) d.showModal();
 }
 // En Windows solo las aplicaciones instaladas con Edge salen en la ventana «Compartir» (comprobado el 30 dic 2026).
-const convieneEdge = /Windows NT/.test(UA) && !/Edg\//.test(UA);
 function recomendarEdge() {
   let d = $('#dlgInstalar');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgInstalar'; document.body.append(d); }
-  d.innerHTML = `<h2>Te recomendamos instalarla con Microsoft Edge</h2><p>Así, cuando compartas una factura o una foto desde otro programa, el Asistente aparece en la lista y la envías directo al chat de tu cliente. Edge ya viene en tu computador.</p>
-    <ol><li>Toca <b>Abrir en Edge</b>. Si el navegador te pide permiso, acepta.</li><li>${typeof EMP !== 'undefined' && EMP ? 'Entra con un código nuevo. Pídeselo al dueño' : 'Inicia sesión otra vez'}.</li><li>Toca <b>Instalar en este computador</b>.</li><li>Al terminar, marca <b>Iniciar automáticamente</b> y toca <b>Permitir</b>. Así se abre sola cada vez que prendas el computador.</li></ol>
-    <p class="sub">Si sigues aquí también se instala y todo lo demás funciona igual, pero no aparece al compartir.</p>
-    <div class="botones"><a class="boton" href="microsoft-edge:${escapar(location.origin)}/registro.html">Abrir en Edge</a><button type="button" class="claro" data-instalar="aqui">Seguir aquí</button><button type="button" class="texto" data-cerrarinstalar>Cerrar</button></div>`;
+  d.innerHTML = `<h2>${yaInstalada ? 'Pasa tu Asistente a Microsoft Edge' : 'Te recomendamos instalarla con Microsoft Edge'}</h2><p>Así, cuando compartas una factura o una foto desde otro programa, el Asistente aparece en la lista y la envías directo al chat de tu cliente. Edge ya viene en tu computador.</p>
+    <ol><li>Toca <b>Abrir en Edge</b>. Si el navegador te pide permiso, acepta.</li><li>${typeof EMP !== 'undefined' && EMP ? 'Entra con un código nuevo. Pídeselo al dueño' : 'Inicia sesión otra vez'}.</li><li>Toca <b>Instalar en este computador</b>.</li><li>Al terminar, marca <b>Iniciar automáticamente</b> y toca <b>Permitir</b>. Así se abre sola cada vez que prendas el computador.</li>${yaInstalada ? '<li>Al final te mostramos cómo quitar la que ya tienes, para que el timbre no suene doble.</li>' : ''}</ol>
+    <p class="sub">${yaInstalada ? 'Tus chats, productos y pedidos son los mismos: no se pierde nada.' : 'Si sigues aquí también se instala y todo lo demás funciona igual, pero no aparece al compartir.'}</p>
+    <div class="botones"><a class="boton" href="microsoft-edge:${escapar(location.origin)}/registro.html${yaInstalada ? '?quitar=1' : ''}">Abrir en Edge</a>${yaInstalada ? '<button type="button" class="claro" data-sinedge>Seguir con esta</button>' : '<button type="button" class="claro" data-instalar="aqui">Seguir aquí</button>'}<button type="button" class="texto" data-cerrarinstalar>Cerrar</button></div>`;
   if (!d.open) d.showModal();
 }
+// Un navegador no puede ver ni quitar lo que instaló otro. El que viene de Chrome trae una marca y aquí se le explica.
+try { if (new URLSearchParams(location.search).get('quitar') === '1') { localStorage.setItem('quitar_otra', '1'); history.replaceState(null, '', location.pathname + location.hash); } } catch (_) { /* sin guardado local */ }
+function explicarQuitar() {
+  try { if (localStorage.getItem('quitar_otra') !== '1') return; } catch (_) { return; }
+  if (convieneEdge || document.querySelector('dialog[open]')) return;
+  let d = $('#dlgQuitar');
+  if (!d) { d = document.createElement('dialog'); d.id = 'dlgQuitar'; document.body.append(d); }
+  d.innerHTML = `<h2>Ya está en Edge. Ahora quita la de Chrome</h2><p>Así no tienes dos y el timbre no suena doble. No se pierde nada.</p>
+    <ol><li>Copia esta dirección:<div class="copiar-dir"><code>chrome://apps</code><button type="button" data-alprender="copiar" data-dir="chrome://apps">Copiar</button></div></li><li>Abre <b>Chrome</b>, pégala en la barra de arriba con <b>Ctrl + V</b> y dale <b>Enter</b>.</li><li>Haz <b>clic derecho</b> sobre <b>Asistente WA</b> y toca <b>Desinstalar</b>.</li><li>Si aquí te sale «Activa el timbre» en Inicio, tócalo.</li></ol>
+    <div class="botones"><button type="button" class="claro" data-quitada>Ya la quité</button><button type="button" class="texto" data-quitardespues>Después</button></div>`;
+  d.showModal();
+}
+if (abiertaComoApp()) addEventListener('load', () => setTimeout(explicarQuitar, 2500));
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sinedge],[data-quitada],[data-quitardespues]'); if (!b) return;
+  try { if ('sinedge' in b.dataset) localStorage.setItem('sin_edge', '1'); if ('quitada' in b.dataset) localStorage.removeItem('quitar_otra'); } catch (_) { /* sin guardado local */ }
+  b.closest('dialog').close(); pintarInstalar();
+});
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-instalar],[data-copiarenlace],[data-cerrarinstalar],[data-yainstalada]'); if (!b) return;
   if ('cerrarinstalar' in b.dataset) return $('#dlgInstalar').close();
