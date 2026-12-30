@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v74';
+const CACHE = 'asistente-wa-v75';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -9,7 +9,7 @@ const ARCHIVOS = [
   './navidad.js',
   './panel.js',
   './audios.js',
-  './voz.js', './adjuntar.js', './envio.js',
+  './voz.js', './adjuntar.js', './envio.js', './compartir.js',
   './voz-admin.js', './voz-frases.js', './voz-saludos.js',
   './funciones.js',
   './citas.js',
@@ -48,7 +48,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((claves) =>
-      Promise.all(claves.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(claves.filter((k) => k !== CACHE && k !== 'compartido').map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -58,6 +58,7 @@ self.addEventListener('activate', (event) => {
 // Las llamadas a Supabase siempre van a la red; nunca se guardan en caché.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  if (event.request.method === 'POST' && url.origin === self.location.origin && url.pathname.endsWith('/compartir')) return event.respondWith(guardarCompartido(event.request));
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
@@ -69,6 +70,19 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(event.request))
   );
 });
+
+// Lo que llega de la ventana «Compartir» del aparato: se guarda aquí mismo y el panel pregunta a quién enviarlo.
+async function guardarCompartido(pedido) {
+  try {
+    const f = await pedido.formData(), hora = String(Date.now());
+    await caches.delete('compartido'); const caja = await caches.open('compartido');
+    const files = f.getAll('archivos').filter((x) => x instanceof File && x.size).slice(0, 10);
+    for (const [i, x] of files.entries()) await caja.put('compartido/' + i, new Response(x, { headers: { 'content-type': x.type || 'application/octet-stream', 'x-nombre': encodeURIComponent(x.name), 'x-hora': hora } }));
+    const texto = [...new Set([f.get('texto'), f.get('enlace')].filter(Boolean))].join('\n').trim();
+    if (texto) await caja.put('compartido/texto', new Response(texto, { headers: { 'x-texto': '1', 'x-hora': hora } }));
+  } catch (e) { console.error(e); }
+  return Response.redirect(new URL('panel.html?compartido=1#chats', self.registration.scope).href, 303);
+}
 
 // Timbre: llega aunque el panel esté cerrado.
 self.addEventListener('push', (event) => {

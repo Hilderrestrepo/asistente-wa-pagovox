@@ -317,4 +317,6 @@ document.addEventListener('submit', (ev) => {
     E.agente = s.agente; E.sec = seccionDe(pedida); alCambiarBot = (a) => { E.agente = a; pintar(); }; alIgnorar = async (tel) => { if (E.chats.find((x) => x.id === E.chat)?.telefono === tel) E.chat = null; try { await traer(); } catch (e) { console.error(e); } if (N.clientes) await cargarClientes(); pintar(); }; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar(); if (directo && E.sec === 'chats') abrirChat(directo);
   } catch (e) { console.error(e); vista.innerHTML = `<p class="vacio"><b>No se pudo cargar tu panel</b>${escapar(cliente ? 'Revisa tu internet y recarga la página.' : e.message)}</p>`; return; }
   setInterval(refrescar, 8000); escuchar();
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  recibirCompartido().catch((e) => console.error(e));
 })();
