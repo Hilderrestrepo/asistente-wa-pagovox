@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v86';
+const CACHE = 'asistente-wa-v87';
 const ARCHIVOS = [
   './',
   './registro.html',

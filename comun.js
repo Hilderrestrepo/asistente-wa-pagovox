@@ -269,10 +269,12 @@ function explicarAlPrender() {
   let d = $('#dlgAlPrender');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgAlPrender'; document.body.append(d); }
   const casilla = '<i class="chulo">✓</i>';
-  d.innerHTML = `<h2>Inicio automático</h2><p>Haz que el Asistente se abra solo cada vez que prendas este computador. Así no tienes que acordarte de abrirlo: queda listo para avisarte cuando un cliente te necesite.</p><p><b>Se activa una sola vez, con estos ${edge ? 4 : 3} pasos:</b></p>
+  d.innerHTML = `<h2>Inicio automático</h2><p>Haz que el Asistente se abra solo cada vez que prendas este computador. Así no tienes que acordarte de abrirlo: queda listo para avisarte cuando un cliente te necesite.</p><p><b>Se activa una sola vez, con estos 3 pasos:</b></p>
     <ol><li>Copia esta dirección:<div class="copiar-dir"><code>${dir}</code><button type="button" data-alprender="copiar" data-dir="${dir}">Copiar</button></div></li>
     <li>Abre <b>${nav}</b>, haz clic en la barra de arriba, donde se escriben las páginas, pega con <b>Ctrl + V</b> y dale <b>Enter</b>.</li>
-    ${edge ? '<li>Busca <b>Asistente WA</b>, toca los <b>tres puntos</b> y entra a sus detalles o a administrar la aplicación.</li><li>Activa <b>Inicio automático al iniciar sesión</b>. El nombre puede cambiar un poco.</li></ol>'
+    ${edge ? `<li>Busca <b>Asistente WA PagoVox</b>, toca los <b>tres puntos</b> y marca <b>Iniciar automáticamente</b>, así:</li></ol>
+    <div class="dibujo-apps" role="img" aria-label="Dibujo: menú de los tres puntos con la opción Iniciar automáticamente en el inicio de sesión del dispositivo marcada"><div class="dib-menu dib-edge"><span>Crear acceso directo en el escritorio</span><span class="esta"><b>✓</b> Iniciar automáticamente en el inicio de sesión del dispositivo</span><hr><span>🗑 Desinstalar</span></div><b class="dib-flecha">👈 Marca esta</b></div>
+    <p class="sub">Edge lo llama así, pero solo quiere decir que se abre al prender el computador. <b>Si ya tiene el ✓, no la toques:</b> otro clic la apaga.</p>`
     : `<li>Haz <b>clic derecho</b> sobre <b>Asistente WA</b> y marca <b>Ejecutar al inicio</b>, así:</li></ol>
     <div class="dibujo-apps" role="img" aria-label="Dibujo: menú de Asistente WA con la opción Ejecutar al inicio marcada"><div class="dib-app"><img src="logo-192.png" alt=""><span>Asistente WA</span></div>
       <div class="dib-menu"><span>Abrir en una ventana ${casilla}</span><span class="esta">Ejecutar al inicio ${casilla}</span><span>Crear acceso directo</span><hr><span>Desinstalar</span></div><b class="dib-flecha">👈 Marca esta</b></div>`}
@@ -297,7 +299,7 @@ function explicarInstalar() {
   const enChrome = `intent://${location.host}/registro.html#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(enlace)};end`;
   const movil = esIphone || esAndroid, edge = /Edg\//.test(UA), chromium = !!navigator.userAgentData?.brands?.some((x) => x.brand === 'Chromium') || /Chrome\//.test(UA);
   const enPc = !chromium ? '<p>Este navegador no deja instalar aplicaciones. Copia el enlace y ábrelo en <b>Chrome</b> o en <b>Edge</b>.</p>'
-    : `<ol><li>Toca los <b>tres puntos</b> de arriba a la derecha del navegador.</li><li>Entra a ${edge ? '<b>Aplicaciones</b>. Si no la ves, está en <b>Más herramientas</b>' : '<b>Transmitir, guardar y compartir</b>'}.</li><li>Toca <b>${edge ? 'Instalar este sitio como una aplicación' : 'Instalar página como app'}</b>.</li></ol><p class="sub">Si dice «Abrir en Asistente WA», ya la tienes: búscala en el menú de Inicio. Si no sale nada de esto, revisa que no sea una ventana de incógnito.</p>`;
+    : `<ol><li>Toca los <b>tres puntos</b> de arriba a la derecha del navegador.</li><li>Entra a ${edge ? '<b>Aplicaciones</b>. Si no la ves, está en <b>Más herramientas</b>' : '<b>Transmitir, guardar y compartir</b>'}.</li><li>Toca <b>${edge ? 'Instalar este sitio como una aplicación' : 'Instalar página como app'}</b>.</li></ol><p class="sub">Si dice «Abrir en Asistente WA», ya la tienes: búscala en el menú de Inicio. Si no sale nada de esto, revisa que no sea una ventana de incógnito.</p>${edge && /Windows NT/.test(UA) ? '<p>Al terminar, Windows te pregunta esto. Toca <b>Sí</b>:</p>' + dibujoAnclar : ''}`;
   d.innerHTML = `<h2>${movil ? 'Instalar en mi celular' : 'Instalar en este computador'}</h2>${!movil ? enPc : esIphone
     ? '<p>En iPhone se hace desde Safari:</p><ol><li>Abre esta página en <b>Safari</b>. Si la abriste desde otra aplicación, copia el enlace y pégalo allá.</li><li>Toca el botón <b>Compartir</b>, el cuadro con la flecha hacia arriba.</li><li>Toca <b>Agregar a inicio</b>.</li></ol>'
     : `<p>Esta ventana no deja instalar directamente. Hazlo así:</p><ol><li>Toca <b>Abrir en Chrome</b>. Si ya estás en Chrome, sigue al paso 2.</li><li>Toca los <b>tres puntos</b> de arriba a la derecha.</li><li>Toca <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</li></ol><p class="sub">Si dice «Abrir Asistente WA», ya la tienes instalada.</p>`}
@@ -309,13 +311,24 @@ function recomendarEdge() {
   let d = $('#dlgInstalar');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgInstalar'; document.body.append(d); }
   d.innerHTML = `<h2>${yaInstalada ? 'Pasa tu Asistente a Microsoft Edge' : 'Te recomendamos instalarla con Microsoft Edge'}</h2><p>Así, cuando compartas una factura o una foto desde otro programa, el Asistente aparece en la lista y la envías directo al chat de tu cliente. Edge ya viene en tu computador.</p>
-    <ol><li>Toca <b>Abrir en Edge</b>. Si el navegador te pide permiso, acepta.</li><li>${typeof EMP !== 'undefined' && EMP ? 'Entra con un código nuevo. Pídeselo al dueño' : 'Inicia sesión otra vez'}.</li><li>Toca <b>Instalar en este computador</b>.</li><li>Al terminar, marca <b>Iniciar automáticamente</b> y toca <b>Permitir</b>. Así se abre sola cada vez que prendas el computador.</li>${yaInstalada ? '<li>Al final te mostramos cómo quitar la que ya tienes, para que el timbre no suene doble.</li>' : ''}</ol>
+    <ol><li>Toca <b>Abrir en Edge</b>. Si el navegador te pide permiso, acepta.</li><li>${typeof EMP !== 'undefined' && EMP ? 'Entra con un código nuevo. Pídeselo al dueño' : 'Inicia sesión otra vez'}.</li><li>Toca <b>Instalar en este computador</b>.</li><li>Al terminar, marca <b>Iniciar automáticamente</b> y toca <b>Permitir</b>. Así se abre sola cada vez que prendas el computador. Si pregunta por <b>anclar a la barra de tareas</b>, toca <b>Sí</b>.</li>${yaInstalada ? '<li>Al final te mostramos cómo quitar la que ya tienes, para que el timbre no suene doble.</li>' : ''}</ol>
     <p class="sub">${yaInstalada ? 'Tus chats, productos y pedidos son los mismos: no se pierde nada.' : 'Si sigues aquí también se instala y todo lo demás funciona igual, pero no aparece al compartir.'}</p>
     <div class="botones"><a class="boton" href="microsoft-edge:${escapar(location.origin)}/registro.html${yaInstalada ? '?quitar=1' : ''}">Abrir en Edge</a>${yaInstalada ? '<button type="button" class="claro" data-sinedge>Seguir con esta</button>' : '<button type="button" class="claro" data-instalar="aqui">Seguir aquí</button>'}<button type="button" class="texto" data-cerrarinstalar>Cerrar</button></div>`;
   if (!d.open) d.showModal();
 }
 // Un navegador no puede ver ni quitar lo que instaló otro. El que viene de Chrome trae una marca y aquí se le explica.
 try { if (new URLSearchParams(location.search).get('quitar') === '1') { localStorage.setItem('quitar_otra', '1'); history.replaceState(null, '', location.pathname + location.hash); } } catch (_) { /* sin guardado local */ }
+// Lo que pregunta Edge al instalar, dibujado antes: el aviso de Windows desaparece rápido.
+const dibujoAnclar = `<div class="dibujo-apps dib-anclar" role="img" aria-label="Dibujo: aviso de Windows que pregunta si deseas anclar Asistente WA PagoVox a la barra de tareas, con el botón Sí resaltado"><div class="dib-aviso"><div class="dib-que"><img src="logo-192.png" alt=""><span><b>¿Deseas anclar Asistente WA PagoVox a la barra de tareas?</b></span></div><div class="dib-si"><span class="esta">Sí</span><span>No, gracias</span></div></div><b class="dib-flecha">👆 Toca Sí</b></div>`;
+function explicarEdge() {
+  let d = $('#dlgInstalar');
+  if (!d) { d = document.createElement('dialog'); d.id = 'dlgInstalar'; document.body.append(d); }
+  d.innerHTML = `<h2>Instala tu Asistente</h2><p>Edge y Windows te van a preguntar unas cosas. Contéstalas así:</p>
+    <ol><li>Toca <b>Instalar</b>.</li><li>Marca <b>Iniciar automáticamente</b> y toca <b>Permitir</b>. Así se abre solo al prender el computador.</li><li>Abajo a la derecha sale este aviso. Toca <b>Sí</b>:</li></ol>${dibujoAnclar}
+    <p>Así te queda en la barra de abajo, siempre a la mano.</p>
+    <div class="botones"><button type="button" data-instalar="aqui">Instalar ahora</button><button type="button" class="texto" data-cerrarinstalar>Cerrar</button></div>`;
+  if (!d.open) d.showModal();
+}
 function explicarQuitar() {
   try { if (localStorage.getItem('quitar_otra') !== '1') return; } catch (_) { return; }
   if (convieneEdge || document.querySelector('dialog[open]')) return;
@@ -339,6 +352,7 @@ document.addEventListener('click', async (e) => {
   if (b.dataset.copiarenlace) { try { await navigator.clipboard.writeText(b.dataset.copiarenlace); b.textContent = 'Enlace copiado'; } catch (_) { b.textContent = b.dataset.copiarenlace; } return; }
   if (convieneEdge && b.dataset.instalar !== 'aqui') return recomendarEdge();
   if (!avisoInstalar) return explicarInstalar();
+  if (/Windows NT/.test(UA) && !convieneEdge && b.dataset.instalar !== 'aqui') return explicarEdge();
   $('#dlgInstalar')?.close();
   const a = avisoInstalar; avisoInstalar = null; // solo se puede usar una vez
   await a.prompt(); await a.userChoice; pintarInstalar();
