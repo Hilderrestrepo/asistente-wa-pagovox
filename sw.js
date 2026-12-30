@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v82';
+const CACHE = 'asistente-wa-v83';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -72,11 +72,18 @@ self.addEventListener('fetch', (event) => {
 });
 
 // Lo que llega de la ventana «Compartir» del aparato: se guarda aquí mismo y el panel pregunta a quién enviarlo.
+// Para saber por qué no llega un archivo: solo qué campos llegaron, de qué tipo y tamaño. Nunca el nombre ni el contenido.
+function avisarQueLlego(todo) {
+  const que = todo.map(([k, x]) => k + '.' + (typeof x === 'string' ? 'texto.' + x.length : (x.type || 'sin-tipo') + '.' + x.size)).join('_') || 'vacio';
+  fetch('https://loolmnaqyvyxkfjlvvja.supabase.co/functions/v1/panel?compartir=' + encodeURIComponent(que.slice(0, 300)) + '&nav=' + (/Edg\//.test(navigator.userAgent) ? 'edge' : 'otro'), { mode: 'no-cors' }).catch(() => {});
+}
 async function guardarCompartido(pedido) {
   try {
     const f = await pedido.formData(), hora = String(Date.now());
     await caches.delete('compartido'); const caja = await caches.open('compartido');
-    const todo = [...f.entries()], files = todo.map((x) => x[1]).filter((x) => typeof x !== 'string' && x.size).slice(0, 10); // en cualquier campo que venga
+    const todo = [...f.entries()];
+    avisarQueLlego(todo);
+    const files = todo.map((x) => x[1]).filter((x) => typeof x !== 'string' && x.size).slice(0, 10); // en cualquier campo que venga
     // Si no llegó ningún archivo, se anota qué llegó (sin el contenido) para poder saber por qué.
     const detalle = files.length ? '' : todo.map(([k, x]) => `${k}: ${typeof x === 'string' ? 'texto de ' + x.length + ' letras' : `${x.type || 'sin tipo'}, ${x.size} bytes`}`).join('; ') || 'vacío';
     for (const [i, x] of files.entries()) await caja.put('compartido/' + i, new Response(x, { headers: { 'content-type': x.type || 'application/octet-stream', 'x-nombre': encodeURIComponent(x.name), 'x-hora': hora } }));
