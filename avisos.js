@@ -3,6 +3,31 @@ const AV = { pintado: '', ocupado: false, msg: '', clase: '' };
 const PRUEBA_MS = 3 * 60000;
 const vistoHace = (f) => (Date.now() - new Date(f) < 15 * 60000 ? 'Conectado' : 'Visto ' + cuando(f));
 
+// Aviso por cada pedido de la tienda en línea.
+const PED = { datos: null, ocupado: false };
+async function cargarPedidos() {
+  const z = $('#zonaPedidos');
+  if (!z || !cliente || !T.agente || PED.ocupado || z.offsetParent === null) return;
+  const { data, error } = await cliente.from('agentes').select('avisos_pedidos,avisos_pedidos_horario').eq('id', T.agente.id).single();
+  if (error) return console.error(error);
+  const igual = JSON.stringify(data) === JSON.stringify(PED.datos) && z.innerHTML; PED.datos = data; if (!igual) pintarPedidos();
+}
+function pintarPedidos(texto = '', bien = true) {
+  const p = PED.datos;
+  $('#zonaPedidos').innerHTML = `<div class="fila-pedidos"><div><h2>Avisarme cada pedido de la tienda</h2><p class="sub">Suena cuando un cliente te manda por WhatsApp la compra que hizo en tu tienda en línea. Deja de sonar cuando le escribes.</p></div>
+    <label class="interruptor"><input type="checkbox" id="avisosPedidos"${p.avisos_pedidos ? ' checked' : ''}><span>${p.avisos_pedidos ? 'Prendido' : 'Apagado'}</span></label></div>
+    ${p.avisos_pedidos ? `<label class="marca-disp"><input type="checkbox" id="avisosPedidosHorario"${p.avisos_pedidos_horario ? ' checked' : ''}> Que suene solo en mi horario</label><p class="sub">Los que lleguen fuera de horario quedan en pantalla, sin sonar.</p>` : ''}
+    <div class="mensaje ${bien ? 'ok' : 'error'}" role="status">${texto}</div>`;
+}
+document.addEventListener('change', async (e) => {
+  const campo = { avisosPedidos: 'avisos_pedidos', avisosPedidosHorario: 'avisos_pedidos_horario' }[e.target.id]; if (!campo) return;
+  const si = e.target.checked; e.target.disabled = true; PED.ocupado = true;
+  const { data, error } = await cliente.from('agentes').update({ [campo]: si }).eq('id', T.agente.id).select('avisos_pedidos,avisos_pedidos_horario');
+  PED.ocupado = false;
+  const bien = !error && data?.length; if (bien) PED.datos = data[0]; else console.error(error);
+  pintarPedidos(bien ? 'Guardado.' : 'No se pudo guardar. Inténtalo otra vez.', bien);
+});
+
 async function cargarAvisos() {
   const z = $('#zonaAvisos');
   if (!z || !cliente || !T.agente || AV.ocupado || z.offsetParent === null) return;
@@ -57,5 +82,5 @@ document.addEventListener('click', (e) => {
   const nombre = prompt('Nombre de este equipo (por ejemplo, Caja 1)', b.dataset.actual)?.trim().slice(0, 40);
   if (nombre) cambiarEquipo(b.dataset.nombrar, { nombre });
 });
-window.addEventListener('hashchange', () => setTimeout(cargarAvisos, 50));
-setInterval(() => { if (!document.hidden) cargarAvisos(); }, 5000);
+window.addEventListener('hashchange', () => setTimeout(() => { cargarAvisos(); cargarPedidos(); }, 50));
+setInterval(() => { if (!document.hidden) { cargarAvisos(); cargarPedidos(); } }, 5000);

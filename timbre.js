@@ -28,10 +28,10 @@ function sonar(si) {
 const motivoDe = (m) => String(m).startsWith('error:') ? 'El bot no pudo responderle' : String(m).replace(/^Necesita a una persona: /, '');
 async function revisarTimbre() {
   if (!cliente || !T.agente) return;
-  const { data, error } = await cliente.from('alertas').select('id,conversacion_id,motivo,creado_en,conversaciones(clientes(nombre,telefono))').eq('timbre', true).eq('atendida', false).gte('creado_en', new Date(Date.now() - 12 * 36e5).toISOString()).order('creado_en').limit(50);
+  const { data, error } = await cliente.from('alertas').select('id,conversacion_id,motivo,creado_en,silencio,conversaciones(clientes(nombre,telefono))').eq('timbre', true).eq('atendida', false).gte('creado_en', new Date(Date.now() - 72 * 36e5).toISOString()).order('creado_en').limit(200);
   if (error) return console.error(error);
-  const vistos = new Map(); data.forEach((a) => vistos.set(a.conversacion_id, a)); // el más nuevo de cada chat
-  T.cola = [...vistos.values()].filter((a) => !T.callados.has(a.id));
+  const vistos = new Map(); data.filter((a) => a.silencio || Date.now() - new Date(a.creado_en) < 12 * 36e5).forEach((a) => vistos.set(a.conversacion_id, a)); // el más nuevo de cada chat; lo que llegó sin sonar espera hasta 3 días
+  T.cola = [...vistos.values()].filter((a) => !T.callados.has(a.id)).sort((a, b) => a.silencio - b.silencio);
   pintarTimbre();
 }
 function pintarTimbre() {
@@ -39,8 +39,8 @@ function pintarTimbre() {
   const a = T.cola[0]; T.actual = a || null;
   if (!a) { if (z) z.hidden = true; document.body.classList.remove('con-timbre'); return sonar(false); }
   if (!z) { z = document.createElement('section'); z.id = 'timbre'; z.setAttribute('role', 'alert'); document.body.append(z); }
-  const c = a.conversaciones?.clientes || {}, mas = T.cola.length - 1, mudo = leido('timbre_sonido') === 'no', dormido = !mudo && T.ctx?.state !== 'running';
-  const html = `<div><b>${escapar(c.nombre || telBonito(c.telefono) || 'Un cliente')} te necesita</b><span>${escapar(motivoDe(a.motivo))}</span><small>${cuando(a.creado_en)}${mas ? `, y ${mas === 1 ? 'otro cliente espera' : `otros ${mas} clientes esperan`}` : ''}</small>${dormido ? '<small><b class="toca">Toca la pantalla para que suene</b></small>' : ''}</div><div class="bots"><button type="button" data-timbre="atender">Ya lo atiendo</button><button type="button" class="texto" data-timbre="callar">Silenciar</button></div>`;
+  const c = a.conversaciones?.clientes || {}, mas = T.cola.length - 1, mudo = leido('timbre_sonido') === 'no' || a.silencio, dormido = !mudo && T.ctx?.state !== 'running';
+  const html = `<div><b>${escapar(c.nombre || telBonito(c.telefono) || 'Un cliente')} ${String(a.motivo).startsWith('Pedido #') ? 'hizo un pedido' : 'te necesita'}</b><span>${escapar(motivoDe(a.motivo))}</span><small>${cuando(a.creado_en)}${mas ? `, y ${mas === 1 ? 'otro cliente espera' : `otros ${mas} clientes esperan`}` : ''}</small>${dormido ? '<small><b class="toca">Toca la pantalla para que suene</b></small>' : ''}</div><div class="bots"><button type="button" data-timbre="atender">Ya lo atiendo</button><button type="button" class="texto" data-timbre="callar">Silenciar</button></div>`;
   if (z.dataset.html !== html) { z.dataset.html = html; z.innerHTML = html; }
   z.hidden = false; document.body.classList.add('con-timbre');
   sonar(!mudo);
@@ -139,7 +139,7 @@ function pintarAjusteTimbre() {
     no: '<p class="nota"><b>Este navegador no permite notificaciones</b></p><p>Abre el panel en Chrome. Mientras lo tengas abierto aquí, el timbre sí suena.</p>',
   }[T.estado];
   z.innerHTML = `${cuerpo}<div id="mensajeTimbre" class="mensaje" role="status"></div>
-    <details class="guia"><summary>¿Cuándo suena?</summary><ul><li>Un cliente pide hablar con una persona o tiene un reclamo.</li><li>El bot no sabe un dato que el cliente necesita.</li><li>Llega un comprobante repetido o el bot no pudo responder.</li></ul><p>Con el panel abierto suena hasta que toques <b>Ya lo atiendo</b>. Con el panel cerrado llega una notificación, y si nadie atiende se repite a los 2 y a los 5 minutos. Si contestas desde WhatsApp, deja de sonar.</p></details>
+    <details class="guia"><summary>¿Cuándo suena?</summary><ul><li>Un cliente pide hablar con una persona o tiene un reclamo.</li><li>El bot no sabe un dato que el cliente necesita.</li><li>Llega un pedido de tu tienda en línea, si lo tienes prendido.</li><li>Llega un comprobante repetido o el bot no pudo responder.</li></ul><p>Con el panel abierto suena hasta que toques <b>Ya lo atiendo</b>. Con el panel cerrado llega una notificación, y si nadie atiende se repite a los 2 y a los 5 minutos. Si contestas desde WhatsApp, deja de sonar.</p></details>
     <details class="guia"><summary>No me suena</summary><ul><li>Revisa que el celular no esté en silencio ni en «No molestar».</li><li>El sonido de la notificación se cambia en los ajustes del celular: Aplicaciones, Asistente WA (o Chrome), Notificaciones.</li><li>En Xiaomi, Redmi, Oppo y otros, quita el ahorro de batería para Chrome y Asistente WA.</li></ul></details>`;
 }
 document.addEventListener('change', async (e) => {
