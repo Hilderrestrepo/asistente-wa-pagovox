@@ -73,7 +73,7 @@ function pintarMenu(actual) {
   $('#menu').innerHTML = `<div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="abrir-menu" data-menu aria-expanded="false" aria-controls="secciones">Menú</button></div>
     <div id="estadoBot" hidden></div>
     <button type="button" class="instalar-menu" data-instalar hidden></button>
-    <button type="button" class="instalar-menu" data-alprender="ver" hidden>Abrir al prender el computador</button>
+    <button type="button" class="instalar-menu" data-alprender="ver" hidden>Inicio automático</button>
     <div class="sec" id="secciones">${(EMP ? MENU_EMPLEADO : MENU).map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
     <div class="pie"><p id="negocio"></p><button type="button" data-salir>Cerrar sesión</button></div>`;
   marcarMenu(actual); pintarInstalar();
@@ -264,7 +264,7 @@ function explicarAlPrender() {
   let d = $('#dlgAlPrender');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgAlPrender'; document.body.append(d); }
   const casilla = '<i class="chulo">✓</i>';
-  d.innerHTML = `<h2>Abrir al prender el computador</h2><p>Se hace una sola vez en este computador.</p>
+  d.innerHTML = `<h2>Inicio automático</h2><p>Haz que el Asistente se abra solo cada vez que prendas este computador. Así no tienes que acordarte de abrirlo: queda listo para avisarte cuando un cliente te necesite.</p><p><b>Se activa una sola vez, con estos 3 pasos:</b></p>
     <ol><li>Copia esta dirección:<div class="copiar-dir"><code>${dir}</code><button type="button" data-alprender="copiar" data-dir="${dir}">Copiar</button></div></li>
     <li>Abre <b>${nav}</b>, haz clic en la barra de arriba, donde se escriben las páginas, pega con <b>Ctrl + V</b> y dale <b>Enter</b>.</li>
     ${edge ? '<li>Busca <b>Asistente WA</b>, toca los <b>tres puntos</b> y entra a sus detalles o a administrar la aplicación.</li><li>Activa <b>Inicio automático al iniciar sesión</b>. El nombre puede cambiar un poco.</li></ol>'
