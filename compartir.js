@@ -1,18 +1,21 @@
 // Archivos que llegan desde «Compartir» o «Abrir con». Quedan un momento en este aparato mientras se escoge el chat.
-const COM = { files: [], texto: '', busca: '' };
+const COM = { files: [], texto: '', busca: '', detalle: '' };
+const COM_TIPOS = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', pdf: 'application/pdf' };
+// Algunos programas entregan el archivo sin decir qué es: se saca del nombre.
+const tipoDe = (nombre, tipo) => tipo && tipo !== 'application/octet-stream' ? tipo : COM_TIPOS[nombre.split('.').pop().toLowerCase()] || tipo || '';
 const COM_CAJON = 'compartido', COM_VENCE = 15 * 60000; // si nadie los usa en 15 minutos, se botan
 async function recibirCompartido() {
   if (!window.caches || ventana.open || !E.agente) return;
   const caja = await caches.open(COM_CAJON), llaves = await caja.keys(); if (!llaves.length) return;
-  const files = []; let texto = '';
+  const files = []; let texto = '', detalle = '';
   for (const k of llaves) {
     const r = await caja.match(k); if (!r || Date.now() - Number(r.headers.get('x-hora')) > COM_VENCE) continue;
-    if (r.headers.get('x-texto')) texto = await r.text();
-    else files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-nombre') || 'archivo'), { type: r.headers.get('content-type') || '' }));
+    if (r.headers.get('x-texto')) { texto = await r.text(); detalle = decodeURIComponent(r.headers.get('x-detalle') || ''); }
+    else { const nombre = decodeURIComponent(r.headers.get('x-nombre') || 'archivo'); files.push(new File([await r.blob()], nombre, { type: tipoDe(nombre, r.headers.get('content-type')) })); }
   }
   await caches.delete(COM_CAJON);
-  if (!files.length && !texto) return;
-  Object.assign(COM, { files, texto: texto.slice(0, 1000), busca: '' });
+  if (!files.length && !texto && !detalle) return;
+  Object.assign(COM, { files, texto: texto.slice(0, 1000), busca: '', detalle });
   pintarCompartir(); ventana.showModal(); $('#buscaCompartir')?.focus();
 }
 function filasCompartir() {
@@ -23,8 +26,8 @@ function filasCompartir() {
     || `<p class="vacio">${q ? 'Nadie coincide con esa búsqueda.' : 'Nadie ha escrito en las últimas 24 horas.'}</p>`;
 }
 function pintarCompartir() {
-  const n = COM.files.length;
-  ventana.innerHTML = `<div class="compartir"><h2>¿A quién se lo envías?</h2><p class="sub">${n ? (n === 1 ? '📄 ' + escapar(COM.files[0].name) : `📄 ${n} archivos`) : escapar(COM.texto.slice(0, 120))}</p>
+  const n = COM.files.length, foto = COM.files.find((f) => f.type.startsWith('image/'));
+  ventana.innerHTML = `<div class="compartir"><h2>¿A quién se lo envías?</h2>${foto ? `<img class="vista" src="${URL.createObjectURL(foto)}" alt="Lo que vas a enviar">` : ''}${n ? '' : `<p class="mensaje error" role="alert">El otro programa no entregó el archivo${COM.texto ? ', solo este texto' : ''}. Descárgalo y arrástralo al chat.</p>`}<p class="sub">${n ? (n === 1 ? '📄 ' + escapar(COM.files[0].name) : `📄 ${n} archivos`) : escapar(COM.texto.slice(0, 120))}${COM.detalle ? `<br><small>Detalle: ${escapar(COM.detalle)}</small>` : ''}</p>
     <label for="buscaCompartir">Buscar</label><input id="buscaCompartir" type="search" placeholder="Nombre o celular" autocomplete="off"><div id="filasCompartir">${filasCompartir()}</div>
     <button type="button" class="claro" data-cerrar>Cancelar</button></div>`;
 }

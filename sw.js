@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v79';
+const CACHE = 'asistente-wa-v80';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -76,10 +76,12 @@ async function guardarCompartido(pedido) {
   try {
     const f = await pedido.formData(), hora = String(Date.now());
     await caches.delete('compartido'); const caja = await caches.open('compartido');
-    const files = f.getAll('archivos').filter((x) => x instanceof File && x.size).slice(0, 10);
+    const todo = [...f.entries()], files = todo.map((x) => x[1]).filter((x) => typeof x !== 'string' && x.size).slice(0, 10); // en cualquier campo que venga
+    // Si no llegó ningún archivo, se anota qué llegó (sin el contenido) para poder saber por qué.
+    const detalle = files.length ? '' : todo.map(([k, x]) => `${k}: ${typeof x === 'string' ? 'texto de ' + x.length + ' letras' : `${x.type || 'sin tipo'}, ${x.size} bytes`}`).join('; ') || 'vacío';
     for (const [i, x] of files.entries()) await caja.put('compartido/' + i, new Response(x, { headers: { 'content-type': x.type || 'application/octet-stream', 'x-nombre': encodeURIComponent(x.name), 'x-hora': hora } }));
-    const texto = [...new Set([f.get('texto'), f.get('enlace')].filter(Boolean))].join('\n').trim();
-    if (texto) await caja.put('compartido/texto', new Response(texto, { headers: { 'x-texto': '1', 'x-hora': hora } }));
+    const texto = [...new Set([f.get('texto'), f.get('enlace'), f.get('archivos')].filter((x) => x && typeof x === 'string'))].join('\n').trim();
+    if (texto || detalle) await caja.put('compartido/texto', new Response(texto, { headers: { 'x-texto': '1', 'x-hora': hora, 'x-detalle': encodeURIComponent(detalle) } }));
   } catch (e) { console.error(e); }
   return Response.redirect(new URL('panel.html?compartido=1#chats', self.registration.scope).href, 303);
 }
