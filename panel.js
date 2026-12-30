@@ -157,8 +157,10 @@ function verPedido() {
 let alFondoChat = true;
 document.addEventListener('scroll', (e) => { const m = e.target; if (m.id === 'msgs' && innerHeight === altoVisto) alFondoChat = m.scrollHeight - m.scrollTop - m.clientHeight < 60; }, true);
 let altoVisto = innerHeight;
-addEventListener('resize', () => { altoVisto = innerHeight; const m = $('#msgs'); if (m && alFondoChat) m.scrollTop = m.scrollHeight; });
+addEventListener('resize', () => { altoVisto = innerHeight; const m = $('#msgs'); if (m && alFondoChat) m.scrollTop = m.scrollHeight; if ($('#texto')) bajarTexto(); });
 
+// La casilla muestra 3 renglones completos: si se escribe al final, siempre se ve el último.
+function bajarTexto() { const t = $('#texto'); t.scrollTop = t.selectionEnd === t.value.length ? t.scrollHeight : Math.round(t.scrollTop / 22) * 22; }
 let ultimo = '';
 function pintar(alFinal) {
   numeros();
@@ -170,12 +172,14 @@ function pintar(alFinal) {
   ultimo = html;
   // Se conserva lo que el dueño está escribiendo y hasta dónde había bajado.
   const act = document.activeElement, foco = act?.id, sel = [act?.selectionStart, act?.selectionEnd];
-  const m0 = $('#msgs'), abajo = !m0 || m0.scrollHeight - m0.scrollTop - m0.clientHeight < 60, y = m0?.scrollTop, yl = $('.lista')?.scrollTop, yd = $('.det')?.scrollTop;
+  const m0 = $('#msgs'), abajo = !m0 || m0.scrollHeight - m0.scrollTop - m0.clientHeight < 60, y = m0?.scrollTop, yl = $('.lista')?.scrollTop, yd = $('.det')?.scrollTop, yt = $('#texto')?.scrollTop, de = $('#texto')?.value;
   vista.innerHTML = html;
   const m1 = $('#msgs'); if (m1) { m1.scrollTop = alFinal || abajo ? m1.scrollHeight : y; alFondoChat = !!(alFinal || abajo); }
   if (yl && $('.lista')) $('.lista').scrollTop = yl;
   if (yd && !alFinal && $('.det')) $('.det').scrollTop = yd;
+  const t1 = $('#texto'), mismo = t1 && t1.value === de;
   if (foco && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) { const n = $('#' + foco); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(...sel); } catch (_) { /* no aplica */ } } }
+  if (mismo) { t1.scrollTop = yt; if (foco === 'texto') bajarTexto(); else if (t1.value) t1.scrollTop = t1.scrollHeight; }
   miniaturas(); pintarAudios(); if (E.sec === 'timbre') pintarAjusteTimbre();
 }
 const enlaces = {};
@@ -259,7 +263,7 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id === 'busca') { E.busca = ev.target.value; pintar(); }
   if (ev.target.dataset.q) { E.q[ev.target.dataset.q] = ev.target.value; pintar(); }
   if (ev.target.dataset.fecha) { E.fecha[ev.target.dataset.fecha] = ev.target.value; pintar(); }
-  if (ev.target.id === 'texto') E.borrador[E.chat] = ev.target.value;
+  if (ev.target.id === 'texto') { E.borrador[E.chat] = ev.target.value; bajarTexto(); }
 });
 document.addEventListener('submit', (ev) => {
   if (ev.target.id !== 'envio') return;
