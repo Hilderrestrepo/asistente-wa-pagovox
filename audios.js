@@ -44,11 +44,13 @@ function dentroDelMensaje(m) {
     return `${audio ? cuadroAudio(ruta(audio)) : ''}${t ? `<span class="dijo">🎤 Audio: «${escapar(t)}»</span>` : m.leyendo ? '<span class="dijo">🎤 Pasando a texto…</span>' : m.autor === 'persona' ? (audio ? '' : '<span class="dijo">🎤 Audio</span>') : `<span class="dijo rojo">🎤 No se pudo pasar a texto.${audio ? ' Óyelo y contéstale tú.' : ''}</span>`}`;
   }
   const propias = as.filter((a) => a.tipo === 'producto' && String(a.url).startsWith(SUPABASE_URL + '/storage/v1/object/public/productos/'));
-  const fotos = as.filter((a) => a.media_id && a.tipo !== 'audio');
-  const vistas = fotos.map((a) => `<button type="button" class="foto en-chat" data-foto="${escapar(ruta(a))}" aria-label="Ver la foto en grande"><span>Cargando foto…</span></button>`).join('') + propias.map((a) => `<img class="foto-enviada" src="${escapar(a.url)}" alt="Foto que envió el bot" loading="lazy">`).join('');
+  const fotos = as.filter((a) => a.media_id && !['audio', 'video', 'documento'].includes(a.tipo)), sueltos = as.filter((a) => a.media_id && ['video', 'documento'].includes(a.tipo));
+  const vistas = fotos.map((a) => `<button type="button" class="foto en-chat" data-foto="${escapar(ruta(a))}" aria-label="Ver la foto en grande"><span>Cargando foto…</span></button>`).join('') + propias.map((a) => `<img class="foto-enviada" src="${escapar(a.url)}" alt="Foto que envió el bot" loading="lazy">`).join('')
+    + sueltos.map((a) => { const n = a.nombre || (a.tipo === 'video' ? 'Video' : 'Archivo'); return `<button type="button" class="suelto" data-abrir="${escapar(ruta(a))}" data-clase="${a.tipo}" data-nombre="${escapar(n)}">${a.tipo === 'video' ? '🎬 Ver el video' : '📄 ' + escapar(n)}</button>`; }).join('');
   let t = m.texto || '';
-  if (vistas) t = t.replace(/^\[foto(?::[^\]]*)?\]\s*/, '');
+  if (vistas) t = t.replace(/^\[(?:foto|video|archivo)(?::[^\]]*)?\]\s*/, '');
   else if (m.autor === 'cliente' && /^\[foto\]/.test(t)) t = t.replace(/^\[foto\]/, '📷 Foto que no quedó guardada.');
+  t = t.replace(/^\[video\]/, '🎬 Video.').replace(/^\[archivo: ([^\]]*)\]/, '📄 $1.');
   return vistas + (t ? `<span class="dijo">${escapar(t)}</span>` : '');
 }
-const resumenMensaje = (t) => String(t ?? '').replace(/^\[audio\]\s*$/, '🎤 Audio').replace(/^\[audio\]\s*/, '🎤 ').replace(/^\[foto\]\s*$/, '📷 Foto').replace(/^\[foto\]\s*/, '📷 ');
+const resumenMensaje = (t) => String(t ?? '').replace(/^\[audio\]\s*$/, '🎤 Audio').replace(/^\[audio\]\s*/, '🎤 ').replace(/^\[foto\]\s*$/, '📷 Foto').replace(/^\[foto\]\s*/, '📷 ').replace(/^\[video\]\s*$/, '🎬 Video').replace(/^\[video\]\s*/, '🎬 ').replace(/^\[archivo: ([^\]]*)\]\s*/, '📄 $1 ');

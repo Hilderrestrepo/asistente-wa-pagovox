@@ -10,7 +10,7 @@ function compositor(c) {
     if (VOZ.estado === 'grabando' || VOZ.estado === 'pidiendo') return `<div class="voz"><span class="grabando">● Grabando <b data-reloj>${minSeg(VOZ.seg)}</b></span><button type="button" class="texto" data-voz="borrar">Cancelar</button><button type="button" data-voz="parar">Listo</button></div>`;
     return `<div class="voz">${cuadroAudio(VOZ.url)}<button type="button" class="texto" data-voz="borrar">Borrar</button><button type="button" data-voz="enviar">Enviar audio</button></div>`;
   }
-  return `<form id="envio"><textarea id="texto" aria-label="Tu mensaje" placeholder="Escribe tu mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea>${puedeGrabar() ? `<button type="button" class="mic" data-voz="grabar" aria-label="Grabar un audio">${MIC}</button>` : ''}<button type="submit">Enviar</button></form>`;
+  return `<form id="envio"><button type="button" class="mic" data-adjuntar aria-label="Enviar una foto, video o documento" title="Enviar una foto, video o documento">${CLIP}</button><textarea id="texto" aria-label="Tu mensaje" placeholder="Mensaje" maxlength="4000">${escapar(E.borrador[c.id])}</textarea>${puedeGrabar() ? `<button type="button" class="mic" data-voz="grabar" aria-label="Grabar un audio">${MIC}</button>` : ''}<button type="submit">Enviar</button></form>`;
 }
 
 function borrarVoz() {

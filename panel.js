@@ -264,7 +264,7 @@ document.addEventListener('submit', (ev) => {
   ev.preventDefault();
   const id = E.chat, texto = (E.borrador[id] || '').trim(), antes = E.chats.some((c) => c.id === id && enHumano(c));
   if (!texto) return;
-  hacer($('#envio button'), async () => {
+  hacer($('#envio [type=submit]'), async () => {
     const { data } = await cliente.auth.getSession();
     const r = await fetch(SUPABASE_URL + '/functions/v1/panel', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + data.session?.access_token }, body: JSON.stringify({ conversacion_id: id, texto }) });
     const j = await r.json().catch(() => ({}));
