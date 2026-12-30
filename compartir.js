@@ -27,7 +27,7 @@ function filasCompartir() {
 }
 function pintarCompartir() {
   const n = COM.files.length, foto = COM.files.find((f) => f.type.startsWith('image/'));
-  ventana.innerHTML = `<div class="compartir"><h2>¿A quién se lo envías?</h2>${foto ? `<img class="vista" src="${URL.createObjectURL(foto)}" alt="Lo que vas a enviar">` : ''}${n ? '' : `<p class="mensaje error" role="alert">No llegó el archivo${COM.texto ? ', solo este texto' : ''}. Descárgalo y arrástralo al chat.</p>`}<p class="sub">${n ? (n === 1 ? '📄 ' + escapar(COM.files[0].name) : `📄 ${n} archivos`) : escapar(COM.texto.slice(0, 120))}${COM.detalle ? `<br><small>Detalle: ${escapar(COM.detalle)}</small>` : ''}</p>
+  ventana.innerHTML = `<div class="compartir"><h2>¿A quién se lo envías?</h2>${foto ? `<img class="vista" src="${URL.createObjectURL(foto)}" alt="Lo que vas a enviar">` : ''}${n ? '' : `<p class="mensaje error" role="alert">No llegó el archivo${COM.texto ? ', solo este texto' : ''}. Escógelo tú: si se acaba de descargar, sale de primero.</p><button type="button" class="escoger" data-comescoger>Escoger la imagen o el PDF</button>`}<p class="sub">${n ? (n === 1 ? '📄 ' + escapar(COM.files[0].name) : `📄 ${n} archivos`) : escapar(COM.texto.slice(0, 120))}${COM.detalle ? `<br><small>Detalle: ${escapar(COM.detalle)}</small>` : ''}</p>
     <label for="buscaCompartir">Buscar</label><input id="buscaCompartir" type="search" placeholder="Nombre o celular" autocomplete="off"><div id="filasCompartir">${filasCompartir()}</div>
     <button type="button" class="claro" data-cerrar>Cancelar</button></div>`;
 }
@@ -41,6 +41,19 @@ document.addEventListener('click', async (e) => {
   const abre = abrirChat(id);
   if (files.length) await agregarAdjuntos(files); // sigue la misma ventana de siempre: revisar, escribir algo y Enviar
   await abre;
+});
+// Hay programas que al compartir solo mandan el nombre y dejan el archivo en Descargas: se abre esa carpeta de una vez.
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('[data-comescoger]')) return;
+  let files = [];
+  try {
+    if (window.showOpenFilePicker) files = await Promise.all((await showOpenFilePicker({ id: 'recibos', startIn: 'downloads', multiple: true })).map((h) => h.getFile()));
+    else files = await new Promise((ok) => { const i = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: ADJ_ACEPTA }); i.addEventListener('change', () => ok([...i.files])); i.click(); });
+  } catch (x) { if (x.name !== 'AbortError') { console.error(x); avisar('No se pudo abrir el archivo.', true); } return; }
+  if (!files.length) return;
+  Object.assign(COM, { files: files.slice(0, 10), texto: '', detalle: '' }); // el texto era solo el nombre del recibo
+  pintarCompartir();
+  $('#buscaCompartir').value = COM.busca; $('#buscaCompartir').focus();
 });
 // «Abrir con»: el computador entrega los archivos aquí. Van al mismo cajón, por si primero hay que iniciar sesión.
 window.launchQueue?.setConsumer(async (p) => {

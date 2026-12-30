@@ -212,3 +212,4 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 .escribe #texto{height:82px;min-height:82px;padding:0 13px;border:solid #fff;border-width:8px 0;line-height:22px;box-shadow:0 0 0 1px #b9bfd3}
 .compartir{width:min(460px,calc(100vw - 64px))}.compartir>.sub{margin:4px 0 12px;overflow-wrap:anywhere}#filasCompartir{height:min(46vh,380px);overflow:auto;margin:12px 0;border:1px solid var(--linea);border-radius:12px}#filasCompartir .no-se-puede{opacity:.75;cursor:default}
 .compartir .vista{display:block;max-width:100%;max-height:120px;margin:10px 0;border:1px solid var(--linea);border-radius:10px}
+.compartir .escoger{margin:4px 0 10px}
