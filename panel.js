@@ -53,11 +53,12 @@ function verChats() {
   const q = E.busca.toLowerCase(), qn = q.replace(/\D/g, '');
   let l = E.chats.filter((c) => !q || (c.nombre || '').toLowerCase().includes(q) || (qn && c.telefono.includes(qn)));
   const sin = (c) => c.autor === 'cliente', nSin = l.filter(sin).length;
-  if (E.f.chats) l = l.filter(sin);
-  const g = [['Te necesitan a ti', l.filter(urge), 'rojo', 'urge'], ['Los atiendes tú', l.filter((c) => !urge(c) && enHumano(c)), '', ''], ['Los atiende el bot', l.filter((c) => !urge(c) && !enHumano(c)), '', '']];
+  const nBot = l.filter((c) => c.solo_bot).length, soloBot = E.f.chats === 'bot';
+  if (E.f.chats) l = l.filter(soloBot ? (c) => c.solo_bot : sin);
+  const g = soloBot ? [['Los atendió solo el bot', l, '', '']] : [['Te necesitan a ti', l.filter(urge), 'rojo', 'urge'], ['Los atiendes tú', l.filter((c) => !urge(c) && enHumano(c)), '', ''], ['Los atiende el bot', l.filter((c) => !urge(c) && !enHumano(c)), '', '']];
   const filas = g.filter((x) => x[1].length).map(([t, cs, col, cl]) => `<h2 class="g ${col}">${t}</h2>` + cs.map((c) => `<button type="button" class="fila ${cl}" data-chat="${c.id}" aria-pressed="${c.id === E.chat}"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(c))}</span><time>${cuando(c.enviado_en || c.ultima_actividad, true)}</time></span><span class="sub corta">${c.autor === 'bot' ? 'Bot: ' : c.autor === 'persona' ? 'Tú: ' : ''}${escapar(resumenMensaje(c.texto))}</span>${c.alerta ? `<span class="fuerte rojo">${escapar(c.alerta)}</span>` : ''}</span></button>`).join('')).join('');
-  const vacio = E.chats.length ? `<p class="vacio">${E.f.chats && !E.busca ? 'No hay chats sin responder.' : 'Nadie coincide con esos filtros.'}</p>` : `<p class="vacio"><b>Todavía no hay chats</b>${E.agente.phone_number_id ? 'Cuando un cliente escriba, aparece aquí.' : 'Tu WhatsApp aún no está conectado. Conéctalo en <a href="configuracion.html">Mi agente</a>.'}</p>`;
-  return `<section class="lista" aria-label="Lista de chats"><h1>Chats</h1><div class="busca"><label for="busca">Buscar</label><input id="busca" type="search" placeholder="Nombre o celular" value="${escapar(E.busca)}">${E.chats.length ? fichas('chats', E.f.chats, [['', 'Todos'], ['sin', 'Sin responder', nSin]], 'Filtro de chats') : ''}</div><div id="filas">${filas || vacio}</div></section>${verChat()}`;
+  const vacio = E.chats.length ? `<p class="vacio">${soloBot && !E.busca ? '<b>No hay chats por revisar</b>Aquí salen los clientes de los últimos 3 días que atendió el bot sin que nadie de tu equipo escribiera.' : E.f.chats && !E.busca ? 'No hay chats sin responder.' : 'Nadie coincide con esos filtros.'}</p>` : `<p class="vacio"><b>Todavía no hay chats</b>${E.agente.phone_number_id ? 'Cuando un cliente escriba, aparece aquí.' : 'Tu WhatsApp aún no está conectado. Conéctalo en <a href="configuracion.html">Mi agente</a>.'}</p>`;
+  return `<section class="lista" aria-label="Lista de chats"><h1>Chats</h1><div class="busca"><label for="busca">Buscar</label><input id="busca" type="search" placeholder="Nombre o celular" value="${escapar(E.busca)}">${E.chats.length ? fichas('chats', E.f.chats, [['', 'Todos'], ['sin', 'Sin responder', nSin], ['bot', 'Solo el bot', nBot]], 'Filtro de chats') : ''}</div><div id="filas">${filas || vacio}</div></section>${verChat()}`;
 }
 // El bot se calla solo cuando el dueño escribe, y vuelve a los minutos que tenga puestos el negocio.
 const minutosPausa = () => { const n = E.agente.pausa_minutos ?? 15; return n === 1 ? '1 minuto' : n + ' minutos'; };
@@ -80,7 +81,7 @@ function verChat() {
   const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`
     : `${compositor(c)}${notaPausa(c, h)}${notaEnvio()}`;
   return `<section class="det" aria-label="Conversación"><header class="cab"><div><button type="button" class="texto volver" data-volver>Volver a los chats</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
-    <div><button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle nunca</button> ${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="claro" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Pausar el bot'}</button></div></header>
+    <div><button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle nunca</button> ${c.solo_bot ? `<button type="button" class="claro" data-revisado="${c.id}">Ya lo revisé</button> ` : ''}${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="claro" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Pausar el bot'}</button></div></header>
     <div class="msgs" id="msgs">${ms || '<p class="sub">Sin mensajes.</p>'}</div><div class="escribe">${pie}</div></section>`;
 }
 
@@ -214,6 +215,7 @@ document.addEventListener('click', async (ev) => {
   else if (d.pedido || d.irpedido) { E.pedido = d.pedido || d.irpedido; if (d.pedido) pintar(true); }
   else if ('volver' in d) { E.sec === 'chats' ? E.chat = null : E.pedido = null; pintar(); }
   else if (d.tomar) hacer(b, async () => { cambio(await chatPoner(d.tomar, { estado: 'humano', pausa_hasta: null })); await atender(d.tomar); }, 'El bot no contesta este chat hasta que se lo devuelvas.');
+  else if (d.revisado) hacer(b, async () => cambio(await chatPoner(d.revisado, { revisado_en: new Date().toISOString() })), 'Listo. Vuelve a salir si el cliente escribe y el bot le contesta.');
   else if (d.devolver) hacer(b, async () => { cambio(await chatPoner(d.devolver, { estado: 'bot', pausa_hasta: null })); await atender(d.devolver); }, 'El bot vuelve a responder este chat.');
   else if (d.atendido) hacer(b, () => atender(d.atendido), 'Listo.');
   else if (d.pago) hacer(b, async () => cambio(await cliente.from('pagos').update({ estado: d.a, revisado_en: d.a === 'por_revisar' ? null : new Date().toISOString() }).eq('id', d.pago).select('id')), { confirmado: 'Pago confirmado.', rechazado: 'Marcado como no recibido.', por_revisar: 'Volvió a pagos por revisar.' }[d.a]);
