@@ -66,7 +66,7 @@ const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
   ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos'], ['citas', 'Citas', 'panel.html#citas'], ['carta', 'Menú y QR', 'panel.html#carta']]],
   ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
-  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['funciones', 'Funciones', 'configuracion.html#funciones'], ['conector', 'Conectar tu IA', 'configuracion.html#conector'], ['frases', 'Mis frases en audio', 'configuracion.html#frases'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['empleados', 'Empleados', 'configuracion.html#empleados'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['archivos', 'Videos y archivos', 'configuracion.html#archivos'], ['ignorados', 'A quiénes no contesta', 'configuracion.html#ignorados'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
+  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['funciones', 'Funciones', 'configuracion.html#funciones'], ['conector', 'Conectar tu IA', 'configuracion.html#conector'], ['frases', 'Mis frases en audio', 'configuracion.html#frases'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['aprendio', 'Lo que aprendió', 'configuracion.html#aprendio'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['empleados', 'Empleados', 'configuracion.html#empleados'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['archivos', 'Videos y archivos', 'configuracion.html#archivos'], ['ignorados', 'A quiénes no contesta', 'configuracion.html#ignorados'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
 ];
 function pintarMenu(actual) {
   $('#menu').className = 'nav';
@@ -114,6 +114,7 @@ async function abrirSesion() {
       pintarMenu(''); $('#negocio').textContent = `${EMP.nombre}, ${p.data.negocio}`;
       pintarBot(p.data);
       if (typeof empezarTimbre === 'function') empezarTimbre(p.data);
+      if (typeof empezarPresencia === 'function') empezarPresencia();
       return { usuario, agente: p.data };
     }
     if (/^empleado-.*@asistente-wa-pagovox\.invalid$/.test(usuario.email || '')) { await salirEmpleado('quitado'); return null; }
@@ -127,6 +128,7 @@ async function abrirSesion() {
   if ($('#negocio')) $('#negocio').textContent = agente.negocio;
   pintarBot(agente);
   if (typeof empezarTimbre === 'function') empezarTimbre(agente);
+  if (typeof empezarPresencia === 'function') empezarPresencia();
   if (typeof empezarUso === 'function') empezarUso();
   if (typeof cargarFunciones === 'function') cargarFunciones();
   if (typeof empezarFrases === 'function') empezarFrases();

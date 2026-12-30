@@ -83,7 +83,7 @@ function verChat() {
   const h = enHumano(c), ped = E.pedidos.find((p) => p.conversacion_id === c.id);
   const estado = !h ? 'Lo atiende el bot' : c.pausa_hasta ? 'Bot en pausa hasta las ' + horaDe(c.pausa_hasta) : EMP ? 'Lo atiende una persona. El bot está en pausa.' : 'Lo atiendes tú. El bot está en pausa.';
   const ms = E.msgs.map((m) => {
-    return `<div class="m ${m.autor}"><div>${quienEscribio(m)}${dentroDelMensaje(m)}<small>${m.autor === 'cliente' ? 'Cliente, ' : ''}${cuando(m.enviado_en)}</small></div></div>`;
+    return `<div class="m ${m.autor}"><div>${quienEscribio(m)}${dentroDelMensaje(m)}${puedeEnsenar(m) ? `<button type="button" class="texto ensenar-bot" data-ensenar="${escapar(m.id)}">🎓 Enseñarle al bot</button>` : ''}<small>${m.autor === 'cliente' ? 'Cliente, ' : ''}${cuando(m.enviado_en)}</small></div></div>`;
   }).join('');
   const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + (EMP ? '' : `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`)
     : `${compositor(c)}${notaPausa(c, h)}${notaEnvio()}`;
