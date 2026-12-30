@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v85';
+const CACHE = 'asistente-wa-v86';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -73,8 +73,9 @@ self.addEventListener('fetch', (event) => {
 
 // Lo que llega de la ventana «Compartir» del aparato: se guarda aquí mismo y el panel pregunta a quién enviarlo.
 // Para saber por qué no llega un archivo: solo qué campos llegaron, de qué tipo y tamaño. Nunca el nombre ni el contenido.
+const forma = (x) => (/^[a-z]:\\/i.test(x) ? '.ruta' : /^file:/i.test(x) ? '.ruta-file' : /^https?:/i.test(x) ? '.enlace' : '') + (/\.([a-z0-9]{1,5})$/i.test(x.trim()) ? '.termina-' + x.trim().split('.').pop().toLowerCase() : '.sin-terminacion') + (/\\Packages\\/i.test(x) ? '.de-paquete' : /\\Temp\\/i.test(x) ? '.temporal' : /\\Downloads\\/i.test(x) ? '.descargas' : ''); // qué clase de texto es, sin decir qué dice
 function avisarQueLlego(todo) {
-  const que = todo.map(([k, x]) => k + '.' + (typeof x === 'string' ? 'texto.' + x.length : (x.type || 'sin-tipo') + '.' + x.size)).join('_') || 'vacio';
+  const que = todo.map(([k, x]) => k + '.' + (typeof x === 'string' ? 'texto.' + x.length + forma(x) : (x.type || 'sin-tipo') + '.' + x.size)).join('_') || 'vacio';
   fetch('https://loolmnaqyvyxkfjlvvja.supabase.co/functions/v1/panel?compartir=' + encodeURIComponent(que.slice(0, 300)) + '&nav=' + (/Edg\//.test(navigator.userAgent) ? 'edge' : 'otro'), { mode: 'no-cors' }).catch(() => {});
 }
 async function guardarCompartido(pedido) {
