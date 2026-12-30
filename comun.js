@@ -250,7 +250,7 @@ const quedoInstalada = () => { avisoInstalar = null; yaInstalada = true; marcaIn
 let avisoInstalar = null, yaInstalada = abiertaComoApp();
 if (yaInstalada) marcaInstalada(true); else try { yaInstalada = localStorage.getItem('instalada') === '1'; } catch (_) { /* sin guardado local */ }
 function pintarInstalar() {
-  document.querySelectorAll('[data-instalar]').forEach((b) => { b.hidden = yaInstalada; b.textContent = esAndroid || esIphone ? 'Instalar en mi celular' : 'Instalar en este computador'; });
+  document.querySelectorAll('[data-instalar]:not([data-instalar=aqui])').forEach((b) => { b.hidden = yaInstalada; b.textContent = esAndroid || esIphone ? 'Instalar en mi celular' : 'Instalar en este computador'; });
   pintarAlPrender();
 }
 // Abrir sola al prender el computador. Ninguna página puede activarlo ni abrir chrome://apps: aquí se copia la dirección y se explica.
@@ -299,12 +299,25 @@ function explicarInstalar() {
     <div class="botones">${esAndroid ? `<a class="boton" href="${escapar(enChrome)}">Abrir en Chrome</a>` : ''}<button type="button" class="${esAndroid || (!movil && chromium) ? 'claro' : ''}" data-copiarenlace="${escapar(enlace)}">Copiar enlace</button><button type="button" class="claro" data-yainstalada>Ya la instalé</button><button type="button" class="texto" data-cerrarinstalar>Cerrar</button></div>`;
   if (!d.open) d.showModal();
 }
+// En Windows solo las aplicaciones instaladas con Edge salen en la ventana «Compartir» (comprobado el 30 dic 2026).
+const convieneEdge = /Windows NT/.test(UA) && !/Edg\//.test(UA);
+function recomendarEdge() {
+  let d = $('#dlgInstalar');
+  if (!d) { d = document.createElement('dialog'); d.id = 'dlgInstalar'; document.body.append(d); }
+  d.innerHTML = `<h2>Te recomendamos instalarla con Microsoft Edge</h2><p>Así, cuando compartas una factura o una foto desde otro programa, el Asistente aparece en la lista y la envías directo al chat de tu cliente. Edge ya viene en tu computador.</p>
+    <ol><li>Toca <b>Abrir en Edge</b>. Si el navegador te pide permiso, acepta.</li><li>${typeof EMP !== 'undefined' && EMP ? 'Entra con un código nuevo. Pídeselo al dueño' : 'Inicia sesión otra vez'}.</li><li>Toca <b>Instalar en este computador</b>.</li><li>Al terminar, marca <b>Iniciar automáticamente</b> y toca <b>Permitir</b>. Así se abre sola cada vez que prendas el computador.</li></ol>
+    <p class="sub">Si sigues aquí también se instala y todo lo demás funciona igual, pero no aparece al compartir.</p>
+    <div class="botones"><a class="boton" href="microsoft-edge:${escapar(location.origin)}/registro.html">Abrir en Edge</a><button type="button" class="claro" data-instalar="aqui">Seguir aquí</button><button type="button" class="texto" data-cerrarinstalar>Cerrar</button></div>`;
+  if (!d.open) d.showModal();
+}
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-instalar],[data-copiarenlace],[data-cerrarinstalar],[data-yainstalada]'); if (!b) return;
   if ('cerrarinstalar' in b.dataset) return $('#dlgInstalar').close();
   if ('yainstalada' in b.dataset) return quedoInstalada();
   if (b.dataset.copiarenlace) { try { await navigator.clipboard.writeText(b.dataset.copiarenlace); b.textContent = 'Enlace copiado'; } catch (_) { b.textContent = b.dataset.copiarenlace; } return; }
+  if (convieneEdge && b.dataset.instalar !== 'aqui') return recomendarEdge();
   if (!avisoInstalar) return explicarInstalar();
+  $('#dlgInstalar')?.close();
   const a = avisoInstalar; avisoInstalar = null; // solo se puede usar una vez
   await a.prompt(); await a.userChoice; pintarInstalar();
 });
