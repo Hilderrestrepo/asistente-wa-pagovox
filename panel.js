@@ -221,12 +221,31 @@ function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'client
 const esNuevo = () => !E.agente.prompt?.trim();
 window.addEventListener('hashchange', () => { irA(location.hash.slice(1)); refrescar(); });
 // Trae lo último cada 8 segundos y también al pasar de una pantalla a otra o al volver al panel.
-let trayendo = false;
+let trayendo = false, otraVez = false;
 async function refrescar() {
-  if (trayendo || !E.agente || document.hidden || E.ocupado || ventana.open || ['probar', 'comenzar'].includes(E.sec)) return;
+  if (trayendo) { otraVez = true; return; }
+  if (!E.agente || document.hidden || E.ocupado || ventana.open || ['probar', 'comenzar'].includes(E.sec)) return;
   trayendo = true;
   try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); }
   trayendo = false;
+  if (otraVez) { otraVez = false; pronto(); }
+}
+// La base avisa apenas algo cambia: el chat abierto se pone al día de una vez y lo demás, máximo cada 2 segundos.
+let espera = 0, ultimaVez = 0;
+function pronto() {
+  if (espera) return;
+  espera = setTimeout(() => { espera = 0; ultimaVez = Date.now(); refrescar(); }, Math.max(250, ultimaVez + 2000 - Date.now()));
+}
+async function escuchar() {
+  try {
+    await cliente.realtime.setAuth();
+    cliente.channel('negocio:' + E.agente.id, { config: { private: true } }).on('broadcast', { event: 'cambio' }, ({ payload: p }) => {
+      if (p.que === 'alerta' && typeof revisarTimbre === 'function') revisarTimbre();
+      if (document.hidden) return; // al volver se pone al día
+      if (p.chat === E.chat && ['mensaje', 'entrega'].includes(p.que)) mirarEntrega(p.chat);
+      if (p.que !== 'entrega') pronto();
+    }).subscribe((estado, e) => { E.enVivo = estado === 'SUBSCRIBED'; if (e) console.error(e); if (E.enVivo) pronto(); });
+  } catch (e) { console.error(e); } // sin esto sigue la consulta de cada 8 segundos
 }
 document.addEventListener('visibilitychange', refrescar);
 // Lo que quedó escrito sin enviar no se pierde si la página cambia o se recarga.
@@ -297,5 +316,5 @@ document.addEventListener('submit', (ev) => {
     const s = await abrirSesion(); if (!s) return;
     E.agente = s.agente; E.sec = seccionDe(pedida); alCambiarBot = (a) => { E.agente = a; pintar(); }; alIgnorar = async (tel) => { if (E.chats.find((x) => x.id === E.chat)?.telefono === tel) E.chat = null; try { await traer(); } catch (e) { console.error(e); } if (N.clientes) await cargarClientes(); pintar(); }; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar(); if (directo && E.sec === 'chats') abrirChat(directo);
   } catch (e) { console.error(e); vista.innerHTML = `<p class="vacio"><b>No se pudo cargar tu panel</b>${escapar(cliente ? 'Revisa tu internet y recarga la página.' : e.message)}</p>`; return; }
-  setInterval(refrescar, 8000);
+  setInterval(refrescar, 8000); escuchar();
 })();
