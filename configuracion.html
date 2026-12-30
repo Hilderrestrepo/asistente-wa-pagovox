@@ -180,6 +180,22 @@
     if (k === 'aprendio' && agente) cargarAprendido();
     if (k === 'frases' && agente) { cargarSaludos().catch((e) => console.error(e)); cargarFrases().catch((e) => console.error(e)); }
     if (k === 'conexion' && agente) cargarUso();
+    if (agente) refrescarSeccion(k).catch((e) => console.error(e));
+  }
+  // Al entrar a una pantalla se trae lo último. Donde hay un formulario que ya tocaron, no se cambia nada.
+  const tocadas = new Set();
+  for (const ev of ['input', 'click']) document.addEventListener(ev, (e) => { const s = e.target.closest?.('[data-seccion]'); if (s) tocadas.add(s.dataset.seccion); }, true);
+  async function refrescarSeccion(k) {
+    if (k === 'productos') return cargarProductos();
+    if (k === 'memorias') return cargarMemorias();
+    if (k === 'archivos') return cargarArchivos();
+    if (tocadas.has(k)) return;
+    if (k === 'ignorados') return cargarIgnorados();
+    if (['horario', 'seguimiento'].includes(k)) return tocadas.has('horario') || tocadas.has('seguimiento') ? null : cargarHorario(); // van en el mismo registro
+    if (k !== 'instrucciones') return;
+    const { data } = await cliente.from('agentes').select('negocio,nombre,prompt,reglas_estilo').eq('id', agente.id).limit(1);
+    if (!data?.[0] || tocadas.has(k)) return;
+    Object.assign(agente, data[0]); ponerInstrucciones();
   }
   window.addEventListener('hashchange', verSeccion);
 
@@ -202,12 +218,15 @@
     await cargarAgente();
   }
 
-  async function cargarAgente() {
+  function ponerInstrucciones() {
     document.getElementById('nombreNegocio').value = agente.negocio || '';
     document.getElementById('nombreAgente').value = agente.nombre || '';
     document.getElementById('prompt').value = agente.prompt || '';
     document.getElementById('estilo').value = agente.reglas_estilo || '';
     contarLetras();
+  }
+  async function cargarAgente() {
+    ponerInstrucciones();
     await Promise.all([cargarConexion(), cargarProductos(), cargarMemorias(), cargarHorario(), cargarIgnorados(), cargarArchivos()]);
   }
 

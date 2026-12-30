@@ -90,6 +90,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('click', async (e) => {
   if (!e.target.closest('[data-salir]')) return;
   if (typeof apagarTimbre === 'function') await Promise.race([apagarTimbre(), new Promise((ok) => setTimeout(ok, 3000))]); // este aparato ya no debe recibir avisos de la cuenta
+  if (typeof E !== 'undefined') E.borrador = {}; try { sessionStorage.removeItem('borradores'); } catch (_) { /* no aplica */ }
   marcarEmpleado(null); await cliente.auth.signOut({ scope: 'local' }); location.href = EMP ? 'registro.html#empleado' : 'registro.html'; // solo en este aparato: los demás siguen abiertos
 });
 
@@ -323,8 +324,9 @@ if ('serviceWorker' in navigator) {
   };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (yaHabia) pendiente = true; yaHabia = true; recargar(); });
   navigator.serviceWorker.register('sw.js').then((reg) => {
-    const buscar = () => { reg.update().catch(() => {}); recargar(); };
+    const buscar = () => { reg?.update().catch(() => {}); recargar(); };
     setInterval(buscar, 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) buscar(); });
+    addEventListener('hashchange', () => setTimeout(buscar)); // también al pasar de una pantalla a otra
   }).catch(() => {});
 }

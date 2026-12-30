@@ -219,7 +219,19 @@ function irA(sec) { if (sec.startsWith('chat-')) { E.sec = 'chats'; history.repl
 function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); if (E.sec === 'probar') cargarProbar(); if (E.sec === 'citas') refrescarCitas(); if (E.sec === 'carta') cargarCarta().then(() => pintar()); }
 // Un negocio nuevo empieza por contarnos qué vende.
 const esNuevo = () => !E.agente.prompt?.trim();
-window.addEventListener('hashchange', () => irA(location.hash.slice(1)));
+window.addEventListener('hashchange', () => { irA(location.hash.slice(1)); refrescar(); });
+// Trae lo último cada 8 segundos y también al pasar de una pantalla a otra o al volver al panel.
+let trayendo = false;
+async function refrescar() {
+  if (trayendo || !E.agente || document.hidden || E.ocupado || ventana.open || ['probar', 'comenzar'].includes(E.sec)) return;
+  trayendo = true;
+  try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); }
+  trayendo = false;
+}
+document.addEventListener('visibilitychange', refrescar);
+// Lo que quedó escrito sin enviar no se pierde si la página cambia o se recarga.
+try { Object.assign(E.borrador, JSON.parse(sessionStorage.getItem('borradores'))); } catch (_) { /* nada guardado */ }
+addEventListener('pagehide', () => { try { sessionStorage.setItem('borradores', JSON.stringify(E.borrador)); } catch (_) { /* no aplica */ } });
 
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('button,a'); if (!b) return;
@@ -285,5 +297,5 @@ document.addEventListener('submit', (ev) => {
     const s = await abrirSesion(); if (!s) return;
     E.agente = s.agente; E.sec = seccionDe(pedida); alCambiarBot = (a) => { E.agente = a; pintar(); }; alIgnorar = async (tel) => { if (E.chats.find((x) => x.id === E.chat)?.telefono === tel) E.chat = null; try { await traer(); } catch (e) { console.error(e); } if (N.clientes) await cargarClientes(); pintar(); }; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar(); if (directo && E.sec === 'chats') abrirChat(directo);
   } catch (e) { console.error(e); vista.innerHTML = `<p class="vacio"><b>No se pudo cargar tu panel</b>${escapar(cliente ? 'Revisa tu internet y recarga la página.' : e.message)}</p>`; return; }
-  setInterval(async () => { if (document.hidden || E.ocupado || ventana.open || ['probar', 'comenzar'].includes(E.sec)) return; try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); } }, 8000);
+  setInterval(refrescar, 8000);
 })();
