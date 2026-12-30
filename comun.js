@@ -90,7 +90,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('click', async (e) => {
   if (!e.target.closest('[data-salir]')) return;
   if (typeof apagarTimbre === 'function') await Promise.race([apagarTimbre(), new Promise((ok) => setTimeout(ok, 3000))]); // este aparato ya no debe recibir avisos de la cuenta
-  marcarEmpleado(null); await cliente.auth.signOut(); location.href = EMP ? 'registro.html#empleado' : 'registro.html';
+  marcarEmpleado(null); await cliente.auth.signOut({ scope: 'local' }); location.href = EMP ? 'registro.html#empleado' : 'registro.html'; // solo en este aparato: los demás siguen abiertos
 });
 
 // Devuelve el usuario y su agente; la primera vez crea el agente vacío. Sin sesión, manda a entrar.
