@@ -320,11 +320,12 @@ function recomendarEdge() {
 try { if (new URLSearchParams(location.search).get('quitar') === '1') { localStorage.setItem('quitar_otra', '1'); history.replaceState(null, '', location.pathname + location.hash); } } catch (_) { /* sin guardado local */ }
 // Lo que pregunta Edge al instalar, dibujado antes: el aviso de Windows desaparece rápido.
 const dibujoAnclar = `<div class="dibujo-apps dib-anclar" role="img" aria-label="Dibujo: aviso de Windows que pregunta si deseas anclar Asistente WA PagoVox a la barra de tareas, con el botón Sí resaltado"><div class="dib-aviso"><div class="dib-que"><img src="logo-192.png" alt=""><span><b>¿Deseas anclar Asistente WA PagoVox a la barra de tareas?</b></span></div><div class="dib-si"><span class="esta">Sí</span><span>No, gracias</span></div></div><b class="dib-flecha">👆 Toca Sí</b></div>`;
+const dibujoPermitir = `<div class="dibujo-apps dib-permitir" role="img" aria-label="Dibujo: ventana de Edge Permitir que esta aplicación, con la casilla Iniciar automáticamente marcada y el botón Permitir"><div class="dib-menu dib-edge"><span class="dib-titulo">Permitir que esta aplicación</span><span><i>✓</i> Anclarse a la barra de tareas</span><span><i>✓</i> Anclarse al Inicio</span><span><i class="vacia"></i> Crear acceso directo en el escritorio</span><span class="esta"><i>✓</i> Iniciar automáticamente en el inicio de sesión del dispositivo</span><span class="dib-botones"><b>Permitir</b> No permitir</span></div><b class="dib-flecha">👈 Marca esta</b></div>`;
 function explicarEdge() {
   let d = $('#dlgInstalar');
   if (!d) { d = document.createElement('dialog'); d.id = 'dlgInstalar'; document.body.append(d); }
   d.innerHTML = `<h2>Instala tu Asistente</h2><p>Edge y Windows te van a preguntar unas cosas. Contéstalas así:</p>
-    <ol><li>Toca <b>Instalar</b>.</li><li>Marca <b>Iniciar automáticamente</b> y toca <b>Permitir</b>. Así se abre solo al prender el computador.</li><li>Abajo a la derecha sale este aviso. Toca <b>Sí</b>:</li></ol>${dibujoAnclar}
+    <ol><li>Toca <b>Instalar</b>.</li><li>Marca <b>Iniciar automáticamente</b> y toca <b>Permitir</b>. Así se abre solo al prender el computador:${dibujoPermitir}</li><li>Abajo a la derecha sale este aviso. Toca <b>Sí</b>:${dibujoAnclar}</li></ol>
     <p>Así te queda en la barra de abajo, siempre a la mano.</p>
     <div class="botones"><button type="button" data-instalar="aqui">Instalar ahora</button><button type="button" class="texto" data-cerrarinstalar>Cerrar</button></div>`;
   if (!d.open) d.showModal();
