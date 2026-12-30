@@ -1,6 +1,6 @@
 // Archivos que llegan desde «Compartir» o «Abrir con». Quedan un momento en este aparato mientras se escoge el chat.
 const COM = { files: [], texto: '', busca: '', detalle: '' };
-const COM_TIPOS = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', pdf: 'application/pdf' };
+const COM_TIPOS = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', jfif: 'image/jpeg', bmp: 'image/bmp', mp4: 'video/mp4', pdf: 'application/pdf' };
 // Algunos programas entregan el archivo sin decir qué es: se saca del nombre.
 const tipoDe = (nombre, tipo) => tipo && tipo !== 'application/octet-stream' ? tipo : COM_TIPOS[nombre.split('.').pop().toLowerCase()] || tipo || '';
 const COM_CAJON = 'compartido', COM_VENCE = 15 * 60000; // si nadie los usa en 15 minutos, se botan
