@@ -13,6 +13,7 @@ async function empezarFrases() {
   try {
     const hay = await cargarFrases();
     const enlace = document.querySelector('[data-sec=frases]'); if (enlace) enlace.hidden = !hay;
+    if (hay && document.getElementById('zonaSaludos')) await cargarSaludos();
   } catch (e) { console.error(e); }
 }
 
