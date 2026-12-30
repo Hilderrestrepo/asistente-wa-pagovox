@@ -131,7 +131,7 @@ function pintarAjusteTimbre() {
   const cuerpo = {
     revisando: '<p class="sub">Revisando…</p>',
     activo: `<p class="bien-timbre">Activado en este aparato</p>
-      <label class="marca-disp"><input type="checkbox" id="timbreHorario"${leido('timbre_horario') === '1' ? ' checked' : ''}> Notificarme solo dentro de mi <a href="#horario">horario</a></label>
+      <label class="marca-disp"><input type="checkbox" id="timbreHorario"${leido('timbre_horario') === '1' ? ' checked' : ''}> ${EMP ? 'Notificarme solo en el horario del negocio' : 'Notificarme solo dentro de mi <a href="#horario">horario</a>'}</label>
       <div class="botones"><button type="button" data-timbre="probar">Probar el timbre</button><button type="button" class="no" data-timbre="apagar">Apagar aquí</button></div>`,
     inactivo: '<p>Actívalo en cada celular o computador donde quieras que suene.</p><button type="button" data-timbre="activar">Activar el timbre aquí</button>',
     bloqueado: `<p class="nota"><b>Las notificaciones están bloqueadas</b></p><ol><li>${esAndroid ? 'Toca el ícono a la izquierda de la dirección. Si instalaste la aplicación, mantén presionado su logo y toca <b>Información</b>.' : 'Haz clic en el ícono a la izquierda de la dirección.'}</li><li>Entra a <b>Permisos</b> o <b>Notificaciones</b> y escoge <b>Permitir</b>.</li><li>Vuelve a abrir esta página.</li></ol>`,

@@ -42,6 +42,7 @@ document.addEventListener('click', async (e) => {
 });
 
 async function cargarUso() {
+  if (EMP) return; // el plan es cosa del dueño
   const { data, error } = await cliente.rpc('mi_uso');
   usoMal = !!error || !data; if (usoMal) { console.error(error); if (typeof revisarPreparacion === 'function') revisarPreparacion(); return pintarPlan(); }
   const cambio = JSON.stringify(data) !== JSON.stringify(U); U = data;

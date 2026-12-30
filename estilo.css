@@ -188,3 +188,6 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 .fila-pedidos h2 { margin: 0; }
 .nav .instalar-menu { flex: none; min-height: 42px; padding: 9px 12px; line-height: 1.25; background: var(--celeste); color: var(--tinta); font-weight: 700; }
 @media (max-width: 800px) { .chat-abierto .instalar-menu { display: none; } }
+
+/* Empleados */
+.empleado{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--linea)}.empleado h2{margin:0 0 2px;font-size:17px}#formEmpleadoNuevo{margin-top:18px}.codigo-nuevo{margin-bottom:14px}.codigo-grande{font-size:34px;font-weight:800;letter-spacing:.08em;margin:6px 0!important;user-select:all}input.codigo{font-size:24px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-align:center}

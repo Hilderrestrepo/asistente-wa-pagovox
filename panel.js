@@ -16,10 +16,15 @@ async function traer() {
     cliente.rpc('panel_chats'),
     cliente.from('pagos').select('*, cotizaciones(numero,total), conversaciones(clientes(nombre,telefono))').order('creado_en', { ascending: false }).limit(TOPE),
     cliente.from('cotizaciones').select('*, pagos(*), conversaciones(clientes(nombre,telefono))').in('estado', ['abierta', 'confirmada', 'pagada']).order('creado_en', { ascending: false }).limit(TOPE),
-    cliente.from('agentes').select('modo_bot,modo_antes,apagado_hasta,phone_number_id').eq('id', E.agente.id).limit(1),
+    EMP ? cliente.rpc('mi_puesto').then((r) => ({ ...r, data: r.data && [r.data] })) : cliente.from('agentes').select('modo_bot,modo_antes,apagado_hasta,phone_number_id').eq('id', E.agente.id).limit(1),
   ]);
+  if (EMP) { // si lo quitaron o cambió su permiso, se nota aquí
+    const x = fallo(a)?.[0]; if (!x || x.cerrado) { await salirEmpleado(x ? 'cerrado' : 'quitado'); throw new Error('sin acceso'); }
+    EMP = x.empleado; F.mias = [{ clave: 'avisos', incluida: true, prendida: EMP.avisos }];
+  }
   if (fallo(a)[0]) { Object.assign(E.agente, a.data[0]); pintarBot(E.agente); }
   E.chats = fallo(c); E.pagos = fallo(p); E.pedidos = fallo(q);
+  if (EMP) { if (E.chat) await traerMensajes(); return; }
   await cargarFunciones();
   if (E.sec === 'citas' && prendida('citas')) await cargarCitas();
   if (E.sec === 'carta' && prendida('menu')) await cargarCarta();
@@ -28,7 +33,7 @@ async function traer() {
 }
 async function traerMensajes() {
   const id = E.chat;
-  const m = fallo(await cliente.from('mensajes').select('id,autor,texto,adjuntos,enviado_en,leyendo,origen').eq('conversacion_id', id).order('enviado_en', { ascending: false }).limit(150));
+  const m = fallo(await cliente.from('mensajes').select('id,autor,texto,adjuntos,enviado_en,leyendo,origen,empleado').eq('conversacion_id', id).order('enviado_en', { ascending: false }).limit(150));
   if (id === E.chat) E.msgs = m.reverse();
 }
 
@@ -55,33 +60,35 @@ function verChats() {
   const sin = (c) => c.autor === 'cliente', nSin = l.filter(sin).length;
   const nBot = l.filter((c) => c.solo_bot).length, soloBot = E.f.chats === 'bot';
   if (E.f.chats) l = l.filter(soloBot ? (c) => c.solo_bot : sin);
-  const g = soloBot ? [['Los atendió solo el bot', l, '', '']] : [['Te necesitan a ti', l.filter(urge), 'rojo', 'urge'], ['Los atiendes tú', l.filter((c) => !urge(c) && enHumano(c)), '', ''], ['Los atiende el bot', l.filter((c) => !urge(c) && !enHumano(c)), '', '']];
-  const filas = g.filter((x) => x[1].length).map(([t, cs, col, cl]) => `<h2 class="g ${col}">${t}</h2>` + cs.map((c) => `<button type="button" class="fila ${cl}" data-chat="${c.id}" aria-pressed="${c.id === E.chat}"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(c))}</span><time>${cuando(c.enviado_en || c.ultima_actividad, true)}</time></span><span class="sub corta">${c.autor === 'bot' ? 'Bot: ' : c.autor === 'persona' ? 'Tú: ' : ''}${escapar(resumenMensaje(c.texto))}</span>${c.alerta ? `<span class="fuerte rojo">${escapar(c.alerta)}</span>` : ''}</span></button>`).join('')).join('');
-  const vacio = E.chats.length ? `<p class="vacio">${soloBot && !E.busca ? '<b>No hay chats por revisar</b>Aquí salen los clientes de los últimos 3 días que atendió el bot sin que nadie de tu equipo escribiera.' : E.f.chats && !E.busca ? 'No hay chats sin responder.' : 'Nadie coincide con esos filtros.'}</p>` : `<p class="vacio"><b>Todavía no hay chats</b>${E.agente.phone_number_id ? 'Cuando un cliente escriba, aparece aquí.' : 'Tu WhatsApp aún no está conectado. Conéctalo en <a href="configuracion.html">Mi agente</a>.'}</p>`;
+  const g = soloBot ? [['Los atendió solo el bot', l, '', '']] : [[EMP ? 'Necesitan una persona' : 'Te necesitan a ti', l.filter(urge), 'rojo', 'urge'], [EMP ? 'Los atiende una persona' : 'Los atiendes tú', l.filter((c) => !urge(c) && enHumano(c)), '', ''], ['Los atiende el bot', l.filter((c) => !urge(c) && !enHumano(c)), '', '']];
+  const filas = g.filter((x) => x[1].length).map(([t, cs, col, cl]) => `<h2 class="g ${col}">${t}</h2>` + cs.map((c) => `<button type="button" class="fila ${cl}" data-chat="${c.id}" aria-pressed="${c.id === E.chat}"><span class="ini" aria-hidden="true">${escapar(iniciales(c))}</span><span class="cuerpo"><span class="linea1"><span class="corta">${escapar(nombreDe(c))}</span><time>${cuando(c.enviado_en || c.ultima_actividad, true)}</time></span><span class="sub corta">${c.autor === 'bot' ? 'Bot: ' : c.autor === 'persona' ? escapar(quienDe(c.empleado)) + ': ' : ''}${escapar(resumenMensaje(c.texto))}</span>${c.alerta ? `<span class="fuerte rojo">${escapar(c.alerta)}</span>` : ''}</span></button>`).join('')).join('');
+  const vacio = E.chats.length ? `<p class="vacio">${soloBot && !E.busca ? '<b>No hay chats por revisar</b>Aquí salen los clientes de los últimos 3 días que atendió el bot sin que nadie de tu equipo escribiera.' : E.f.chats && !E.busca ? 'No hay chats sin responder.' : 'Nadie coincide con esos filtros.'}</p>` : `<p class="vacio"><b>Todavía no hay chats</b>${EMP || E.agente.phone_number_id ? 'Cuando un cliente escriba, aparece aquí.' : 'Tu WhatsApp aún no está conectado. Conéctalo en <a href="configuracion.html">Mi agente</a>.'}</p>`;
   return `<section class="lista" aria-label="Lista de chats"><h1>Chats</h1><div class="busca"><label for="busca">Buscar</label><input id="busca" type="search" placeholder="Nombre o celular" value="${escapar(E.busca)}">${E.chats.length ? fichas('chats', E.f.chats, [['', 'Todos'], ['sin', 'Sin responder', nSin], ['bot', 'Solo el bot', nBot]], 'Filtro de chats') : ''}</div><div id="filas">${filas || vacio}</div></section>${verChat()}`;
 }
 // El bot se calla solo cuando el dueño escribe, y vuelve a los minutos que tenga puestos el negocio.
 const minutosPausa = () => { const n = E.agente.pausa_minutos ?? 15; return n === 1 ? '1 minuto' : n + ' minutos'; };
 const notaPausa = (c, h) => E.agente.modo_bot === 'apagado' ? '' : `<p class="sub nota-pausa">${!h ? `Al enviar, el bot se calla ${minutosPausa()} en este chat.` : c.pausa_hasta ? `El bot vuelve a las ${horaDe(c.pausa_hasta)} Si escribes otra vez, espera ${minutosPausa()} más.` : 'El bot no contesta aquí hasta que toques «Devolver al bot».'}</p>`;
 // Etiqueta para saber de un vistazo si escribió el bot o el dueño, y por dónde.
+// Cada empleado queda con su nombre. Sin nombre fue el dueño, o alguien desde el celular del negocio.
+const quienDe = (n) => EMP ? (n === EMP.nombre ? 'Tú' : n || 'El negocio') : n || 'Tú';
 function quienEscribio(m) {
   if (m.autor === 'cliente') return '';
   if (m.autor === 'bot') return '<span class="quien">🤖 Bot</span>';
-  const por = m.origen === 'whatsapp' ? ' · desde tu WhatsApp' : m.origen === 'panel' ? ' · desde el panel' : /^plantilla_/.test(m.origen || '') ? ' · plantilla' : '';
-  return `<span class="quien">👤 Tú${por}</span>`;
+  const por = m.origen === 'whatsapp' ? (EMP ? ' · desde el WhatsApp' : ' · desde tu WhatsApp') : m.origen === 'panel' ? ' · desde el panel' : /^plantilla_/.test(m.origen || '') ? ' · plantilla' : '';
+  return `<span class="quien">👤 ${escapar(quienDe(m.empleado))}${por}</span>`;
 }
 function verChat() {
   const c = E.chats.find((x) => x.id === E.chat);
   if (!c) return '<section class="det"><p class="vacio"><b>Elige un chat</b>Aquí verás la conversación.</p></section>';
   const h = enHumano(c), ped = E.pedidos.find((p) => p.conversacion_id === c.id);
-  const estado = !h ? 'Lo atiende el bot' : c.pausa_hasta ? 'Bot en pausa hasta las ' + horaDe(c.pausa_hasta) : 'Lo atiendes tú. El bot está en pausa.';
+  const estado = !h ? 'Lo atiende el bot' : c.pausa_hasta ? 'Bot en pausa hasta las ' + horaDe(c.pausa_hasta) : EMP ? 'Lo atiende una persona. El bot está en pausa.' : 'Lo atiendes tú. El bot está en pausa.';
   const ms = E.msgs.map((m) => {
     return `<div class="m ${m.autor}"><div>${quienEscribio(m)}${dentroDelMensaje(m)}<small>${m.autor === 'cliente' ? 'Cliente, ' : ''}${cuando(m.enviado_en)}</small></div></div>`;
   }).join('');
-  const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`
+  const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + (EMP ? '' : `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`)
     : `${compositor(c)}${notaPausa(c, h)}${notaEnvio()}`;
   return `<section class="det" aria-label="Conversación"><header class="cab"><div><button type="button" class="texto volver" data-volver>Volver a los chats</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
-    <div><button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle nunca</button> ${c.solo_bot ? `<button type="button" class="claro" data-revisado="${c.id}">Ya lo revisé</button> ` : ''}${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="claro" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Pausar el bot'}</button></div></header>
+    <div>${EMP ? '' : `<button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle nunca</button> `}${c.solo_bot ? `<button type="button" class="claro" data-revisado="${c.id}">Ya lo revisé</button> ` : ''}${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="claro" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Pausar el bot'}</button></div></header>
     <div class="msgs" id="msgs">${ms || '<p class="sub">Sin mensajes.</p>'}</div><div class="escribe">${pie}</div></section>`;
 }
 
@@ -99,6 +106,7 @@ function dichoPagoVox(p) {
   const t = { buscando: ['sub', 'PagoVox lo está buscando'], llego: ['sello', 'Pago verificado con PagoVox'], no_aparece: ['fuerte ocre', 'No ha aparecido en PagoVox'], usado: ['fuerte rojo', 'PagoVox: ese pago ya se había usado'], dudoso: ['fuerte ocre', 'PagoVox encontró un pago parecido. Revisa que sea este'] }[p.verificacion];
   return !t || (p.verificacion === 'llego' && p.estado !== 'confirmado') ? '' : `<div class="${t[0]}">${t[1]}</div>${det ? `<div class="sub">En el banco: ${det}</div>` : ''}`;
 }
+const puedePagos = () => !EMP || EMP.pagos;
 function verPagos() {
   const quien = (p) => escapar(nombreDe(p.conversaciones?.clientes)) + (p.cotizaciones ? ', pedido ' + p.cotizaciones.numero : '');
   const cl = (p) => p.conversaciones?.clientes || {};
@@ -108,9 +116,9 @@ function verPagos() {
   const pend = !f || f === 'por_revisar' ? de('por_revisar') : [], rev = f === 'por_revisar' ? [] : f ? de(f) : base.filter((p) => p.estado !== 'por_revisar');
   const datos = (p) => [p.banco, p.fecha_comprobante, p.referencia ? 'Ref. ' + p.referencia : ''].filter(Boolean).map(escapar).join(', ');
   const lista = pend.map((p) => { const [t, col] = avisoPago(p); return `<article class="pago">${fotoDe(p)}<div class="datos"><div class="valor">${pesos(p.monto)}</div><div style="font-weight:600">${quien(p)}</div><div class="sub">${datos(p) || 'Sin datos del banco'}</div><div class="sub">Llegó al chat ${cuando(p.creado_en)}</div><div class="fuerte ${col}">${t}</div>${dichoPagoVox(p)}</div>
-    <div class="acc"><button type="button" class="si" data-pago="${p.id}" data-a="confirmado">Sí llegó</button><button type="button" class="no" data-pago="${p.id}" data-a="rechazado">No llegó</button><button type="button" class="texto" data-mover="${p.id}">Es de otro pedido</button></div></article>`; }).join('');
-  const hechos = rev.map((p) => `<article class="pago">${fotoDe(p, true)}<div class="datos"><div style="font-size:18px;font-weight:800">${pesos(p.monto)}</div><div>${quien(p)}</div><div class="fuerte ${p.estado === 'confirmado' ? 'verde' : 'rojo'}">${p.estado === 'confirmado' ? 'Sí llegó' : 'No llegó'}${p.revisado_en ? ', ' + cuando(p.revisado_en) : ''}</div>${dichoPagoVox(p)}</div><button type="button" class="texto" data-pago="${p.id}" data-a="por_revisar">Deshacer</button></article>`).join('');
-  return `<div class="hoja pila"><header><h1>¿Llegó la plata?</h1><p class="sub" style="margin-top:6px">Revisa tu banco y marca cada comprobante. El cliente no recibe ningún mensaje al marcarlo.</p></header>
+    ${puedePagos() ? `<div class="acc"><button type="button" class="si" data-pago="${p.id}" data-a="confirmado">Sí llegó</button><button type="button" class="no" data-pago="${p.id}" data-a="rechazado">No llegó</button><button type="button" class="texto" data-mover="${p.id}">Es de otro pedido</button></div>` : '<div class="acc"><span class="sub">Lo confirma el dueño</span></div>'}</article>`; }).join('');
+  const hechos = rev.map((p) => `<article class="pago">${fotoDe(p, true)}<div class="datos"><div style="font-size:18px;font-weight:800">${pesos(p.monto)}</div><div>${quien(p)}</div><div class="fuerte ${p.estado === 'confirmado' ? 'verde' : 'rojo'}">${p.estado === 'confirmado' ? 'Sí llegó' : 'No llegó'}${p.revisado_en ? ', ' + cuando(p.revisado_en) : ''}</div>${dichoPagoVox(p)}</div>${puedePagos() ? `<button type="button" class="texto" data-pago="${p.id}" data-a="por_revisar">Deshacer</button>` : ''}</article>`).join('');
+  return `<div class="hoja pila"><header><h1>¿Llegó la plata?</h1><p class="sub" style="margin-top:6px">${puedePagos() ? 'Revisa tu banco y marca cada comprobante. El cliente no recibe ningún mensaje al marcarlo.' : 'Aquí ves si el dueño ya confirmó cada pago. No entregues hasta que diga «Sí llegó».'}</p></header>
     ${E.pagos.length ? `<section class="pila" style="gap:12px" aria-label="Filtros">${barra('pagos', 'Cliente, valor o referencia')}${fichas('pagos', f, [['', 'Todos', base.length], ['por_revisar', 'Por revisar', de('por_revisar').length], ['confirmado', 'Sí llegó', de('confirmado').length], ['rechazado', 'No llegó', de('rechazado').length]], 'Estado del pago')}<p class="sumas"><span>Sí llegó <b class="verde">${suma(de('confirmado'))}</b></span><span>Por revisar <b class="ocre">${suma(de('por_revisar'))}</b></span></p>${tope(E.pagos)}</section>` : ''}
     ${f && f !== 'por_revisar' ? '' : `<section class="tarjeta" aria-label="Por revisar">${lista || (filtrado ? '<p class="vacio">No hay pagos por revisar con esos filtros.</p>' : '<p class="vacio"><b>No hay pagos por revisar</b>Cuando un cliente mande un comprobante, aparece aquí.</p>')}</section>`}
     ${f && f !== 'por_revisar' && !rev.length ? '<section class="tarjeta"><p class="vacio">No hay pagos con esos filtros.</p></section>' : ''}
@@ -132,7 +140,7 @@ function verPedido() {
   if (!p) return '<section class="det"><p class="vacio"><b>Elige un pedido</b>Aquí verás los productos y los pagos.</p></section>';
   const cl = p.conversaciones?.clientes, campos = pasosPedido();
   const nivel = campos.reduce((n, [k], i) => p[k] ? i + 1 : n, 0);
-  const pasos = campos.map(([, t], i) => `<button type="button" class="${nivel > i ? 'hecho' : nivel === i ? 'sigue' : ''}" aria-pressed="${nivel > i}" data-paso="${i}" ${i > nivel ? 'disabled' : ''}>${t}<small>${nivel > i ? (p[campos[i][0]] ? cuando(p[campos[i][0]]) : 'Listo') : nivel === i ? 'Pulsa para marcar' : 'Pendiente'}</small></button>`).join('');
+  const pasos = campos.map(([, t], i) => `<button type="button" class="${nivel > i ? 'hecho' : nivel === i ? 'sigue' : ''}" aria-pressed="${nivel > i}" data-paso="${i}" ${i > nivel || (!i && !puedePagos()) ? 'disabled' : ''}>${t}<small>${nivel > i ? (p[campos[i][0]] ? cuando(p[campos[i][0]]) : 'Listo') : nivel === i ? (!i && !puedePagos() ? 'Lo marca el dueño' : 'Pulsa para marcar') : 'Pendiente'}</small></button>`).join('');
   const buenos = p.pagos.filter((x) => x.estado !== 'rechazado'), falta = Number(p.total) - buenos.reduce((s, x) => s + Number(x.monto), 0);
   const e = { por_revisar: ['Por revisar', 'ocre'], confirmado: ['Sí llegó', 'verde'], rechazado: ['No llegó', 'rojo'] };
   return `<section class="det" style="overflow-y:auto" aria-label="Detalle del pedido"><div class="hoja pila"><button type="button" class="texto volver" data-volver style="align-self:flex-start">Volver a los pedidos</button>
@@ -153,7 +161,7 @@ let ultimo = '';
 function pintar(alFinal) {
   numeros();
   const dentro = E.sec === 'chats' ? E.chat : E.sec === 'pedidos' ? E.pedido : null;
-  const html = E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : E.sec === 'inicio' ? verInicio() : E.sec === 'clientes' ? verClientes() : E.sec === 'probar' ? verProbar() : E.sec === 'comenzar' ? verComenzar() : E.sec === 'citas' ? verCitas() : E.sec === 'carta' ? verCarta() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
+  const html = E.sec === 'timbre' ? '<div class="hoja pila"><header><h1>Timbre</h1><p class="sub" style="margin-top:6px">Suena en este aparato cuando un cliente necesita que lo atienda una persona.</p></header><div class="tarjeta" id="zonaTimbre" style="padding:18px"></div></div>' : E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : E.sec === 'inicio' ? verInicio() : E.sec === 'clientes' ? verClientes() : E.sec === 'probar' ? verProbar() : E.sec === 'comenzar' ? verComenzar() : E.sec === 'citas' ? verCitas() : E.sec === 'carta' ? verCarta() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
   document.body.classList.toggle('chat-abierto', E.sec === 'chats' && !!dentro);
   marcarMenu(E.sec);
   if (html === ultimo) return;
@@ -166,7 +174,7 @@ function pintar(alFinal) {
   if (yl && $('.lista')) $('.lista').scrollTop = yl;
   if (yd && !alFinal && $('.det')) $('.det').scrollTop = yd;
   if (foco && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName)) { const n = $('#' + foco); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(...sel); } catch (_) { /* no aplica */ } } }
-  miniaturas(); pintarAudios();
+  miniaturas(); pintarAudios(); if (E.sec === 'timbre') pintarAjusteTimbre();
 }
 const enlaces = {};
 async function enlaceFoto(ruta) {
@@ -199,7 +207,9 @@ const atender = async (id) => fallo(await cliente.from('alertas').update({ atend
 
 async function abrirChat(id) { E.chat = id; E.msgs = []; pintar(); try { await traerMensajes(); pintar(true); } catch (e) { console.error(e); avisar('No se pudo abrir el chat.', true); } }
 const SECCIONES = ['inicio', 'chats', 'pagos', 'pedidos', 'clientes', 'plantillas', 'probar', 'comenzar', 'citas', 'carta'];
-function irA(sec) { if (sec.startsWith('chat-')) { E.sec = 'chats'; history.replaceState(null, '', '#chats'); return abrirChat(sec.slice(5)); } E.sec = SECCIONES.includes(sec) ? sec : 'inicio'; entrar(); pintar(true); }
+const DEL_EMPLEADO = ['chats', 'pagos', 'pedidos', 'clientes', 'timbre'];
+const seccionDe = (s) => { const l = EMP ? DEL_EMPLEADO : SECCIONES; return l.includes(s) ? s : l[0]; };
+function irA(sec) { if (sec.startsWith('chat-')) { E.sec = 'chats'; history.replaceState(null, '', '#chats'); return abrirChat(sec.slice(5)); } E.sec = seccionDe(sec); entrar(); pintar(true); }
 function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); if (E.sec === 'probar') cargarProbar(); if (E.sec === 'citas') refrescarCitas(); if (E.sec === 'carta') cargarCarta().then(() => pintar()); }
 // Un negocio nuevo empieza por contarnos qué vende.
 const esNuevo = () => !E.agente.prompt?.trim();
@@ -269,11 +279,11 @@ document.addEventListener('submit', (ev) => {
   if (document.readyState === 'loading') await new Promise((ok) => document.addEventListener('DOMContentLoaded', ok)); // espera a los demás archivos
   const directo = /^#chat-(.+)/.exec(location.hash)?.[1]; if (directo) history.replaceState(null, '', '#chats');
   E.sec = location.hash.slice(1);
-  if (!SECCIONES.includes(E.sec)) E.sec = 'inicio';
+  const pedida = E.sec; E.sec = seccionDe(E.sec);
   pintarMenu(E.sec);
   try {
     const s = await abrirSesion(); if (!s) return;
-    E.agente = s.agente; alCambiarBot = (a) => { E.agente = a; pintar(); }; alIgnorar = async (tel) => { if (E.chats.find((x) => x.id === E.chat)?.telefono === tel) E.chat = null; try { await traer(); } catch (e) { console.error(e); } if (N.clientes) await cargarClientes(); pintar(); }; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar(); if (directo && E.sec === 'chats') abrirChat(directo);
+    E.agente = s.agente; E.sec = seccionDe(pedida); alCambiarBot = (a) => { E.agente = a; pintar(); }; alIgnorar = async (tel) => { if (E.chats.find((x) => x.id === E.chat)?.telefono === tel) E.chat = null; try { await traer(); } catch (e) { console.error(e); } if (N.clientes) await cargarClientes(); pintar(); }; await traer(); if (esNuevo()) { E.sec = 'comenzar'; history.replaceState(null, '', '#comenzar'); } entrar(); pintar(); if (directo && E.sec === 'chats') abrirChat(directo);
   } catch (e) { console.error(e); vista.innerHTML = `<p class="vacio"><b>No se pudo cargar tu panel</b>${escapar(cliente ? 'Revisa tu internet y recarga la página.' : e.message)}</p>`; return; }
   setInterval(async () => { if (document.hidden || E.ocupado || ventana.open || ['probar', 'comenzar'].includes(E.sec)) return; try { await traer(); if (!E.ocupado && !ventana.open) pintar(); } catch (e) { console.error(e); } }, 8000);
 })();

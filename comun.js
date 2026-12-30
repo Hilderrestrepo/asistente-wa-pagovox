@@ -48,18 +48,32 @@ function porTope(e, a) {
     : t.includes('tope_nombre') ? 'Un producto tiene el nombre muy largo. Máximo 200 letras.' : '';
 }
 
+// Empleados: entran con su código y solo ven esto. EMP dice quién es; en la cuenta del dueño queda vacío.
+let EMP = null;
+try { const n = localStorage.getItem('empleado'); if (n) EMP = { nombre: n, pagos: false }; } catch (_) { /* sin guardado local */ }
+const marcarEmpleado = (n) => { try { n ? localStorage.setItem('empleado', n) : localStorage.removeItem('empleado'); } catch (_) { /* sin guardado local */ } };
+const MENU_EMPLEADO = [
+  ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos']]],
+  ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes']]],
+  ['Este aparato', [['timbre', 'Timbre', 'panel.html#timbre']]],
+];
+async function salirEmpleado(motivo) {
+  EMP = null; marcarEmpleado(null);
+  try { await cliente.auth.signOut({ scope: 'local' }); } catch (e) { console.error(e); }
+  location.replace('registro.html#' + motivo);
+}
 const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
   ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos'], ['citas', 'Citas', 'panel.html#citas'], ['carta', 'Menú y QR', 'panel.html#carta']]],
   ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
-  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['funciones', 'Funciones', 'configuracion.html#funciones'], ['conector', 'Conectar tu IA', 'configuracion.html#conector'], ['frases', 'Mis frases en audio', 'configuracion.html#frases'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['archivos', 'Videos y archivos', 'configuracion.html#archivos'], ['ignorados', 'A quiénes no contesta', 'configuracion.html#ignorados'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
+  ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['funciones', 'Funciones', 'configuracion.html#funciones'], ['conector', 'Conectar tu IA', 'configuracion.html#conector'], ['frases', 'Mis frases en audio', 'configuracion.html#frases'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['empleados', 'Empleados', 'configuracion.html#empleados'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['archivos', 'Videos y archivos', 'configuracion.html#archivos'], ['ignorados', 'A quiénes no contesta', 'configuracion.html#ignorados'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
 ];
 function pintarMenu(actual) {
   $('#menu').className = 'nav';
   $('#menu').innerHTML = `<div class="marca"><small>Asistente WA</small><b>PagoVox</b><div class="franja" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="abrir-menu" data-menu aria-expanded="false" aria-controls="secciones">Menú</button></div>
     <div id="estadoBot" hidden></div>
     <button type="button" class="instalar-menu" data-instalar hidden></button>
-    <div class="sec" id="secciones">${MENU.map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
+    <div class="sec" id="secciones">${(EMP ? MENU_EMPLEADO : MENU).map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
     <div class="pie"><p id="negocio"></p><button type="button" data-salir>Cerrar sesión</button></div>`;
   marcarMenu(actual); pintarInstalar();
 }
@@ -75,7 +89,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('click', async (e) => {
   if (!e.target.closest('[data-salir]')) return;
   if (typeof apagarTimbre === 'function') await Promise.race([apagarTimbre(), new Promise((ok) => setTimeout(ok, 3000))]); // este aparato ya no debe recibir avisos de la cuenta
-  await cliente.auth.signOut(); location.href = 'registro.html';
+  marcarEmpleado(null); await cliente.auth.signOut(); location.href = EMP ? 'registro.html#empleado' : 'registro.html';
 });
 
 // Devuelve el usuario y su agente; la primera vez crea el agente vacío. Sin sesión, manda a entrar.
@@ -90,6 +104,20 @@ async function abrirSesion() {
   const r = await cliente.from('agentes').select('*').eq('dueno_id', usuario.id).order('creado_en').limit(1);
   if (r.error) throw r.error;
   let agente = r.data[0];
+  if (!agente) {
+    const p = await cliente.rpc('mi_puesto'); if (p.error) throw p.error;
+    if (p.data?.cerrado) { await salirEmpleado('cerrado'); return null; }
+    if (p.data) {
+      EMP = p.data.empleado; marcarEmpleado(EMP.nombre);
+      if (!/panel\.html$/.test(location.pathname)) { location.replace('panel.html#chats'); return null; }
+      pintarMenu(''); $('#negocio').textContent = `${EMP.nombre}, ${p.data.negocio}`;
+      pintarBot(p.data);
+      if (typeof empezarTimbre === 'function') empezarTimbre(p.data);
+      return { usuario, agente: p.data };
+    }
+    if (/^empleado-.*@asistente-wa-pagovox\.invalid$/.test(usuario.email || '')) { await salirEmpleado('quitado'); return null; }
+  }
+  if (EMP) { EMP = null; marcarEmpleado(null); pintarMenu(''); }
   if (!agente) {
     const n = await cliente.from('agentes').insert({ nombre: 'Mi agente', negocio: 'Mi negocio', dueno_id: usuario.id }).select().single();
     if (n.error) throw n.error;
@@ -112,11 +140,12 @@ const sinCuenta = () => typeof cuentaInactiva === 'function' && cuentaInactiva()
 const aQuien = (modo) => modo === 'prueba' ? 'solo a los números de prueba' : 'a todos los que te escriban';
 function pintarBot(a) {
   BOT = a;
-  pintarAvisoPrueba(a);
+  if (!EMP) pintarAvisoPrueba(a);
   const z = $('#estadoBot'); if (!z) return;
   const clave = [a.modo_bot, a.apagado_hasta, a.phone_number_id, botApagado(a) && vuelveBot(a), sinCuenta()].join(); if (z.dataset.clave === clave) return; z.dataset.clave = clave;
   z.hidden = !a.phone_number_id; // sin WhatsApp conectado no hay nada que apagar
   z.className = botApagado(a) || sinCuenta() ? 'apagado' : '';
+  if (EMP) { z.innerHTML = botApagado(a) ? '<b>El bot está apagado</b><small>Contesten ustedes los chats.</small>' : `<b>${a.modo_bot === 'prueba' ? 'Bot en modo prueba' : 'Bot encendido'}</b>`; return; }
   z.innerHTML = sinCuenta() ? '<b>El bot está en pausa</b><small>No les contesta a tus clientes.</small><a href="configuracion.html#plan">Ver mi plan</a>' : botApagado(a) ? `<b>El bot está apagado</b><small>${vuelveBot(a)}</small><button type="button" data-bot="prender">Prender bot</button>`
     : `<b>${a.modo_bot === 'prueba' ? 'Modo prueba' : 'Bot encendido'}</b><button type="button" data-bot="apagar">Apagar</button>`;
 }

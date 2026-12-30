@@ -46,8 +46,16 @@
     <button class="texto" id="volverEntrar" type="button">Volver a entrar</button>
   </form>
 
+  <form id="formEmpleado" class="oculto" action="javascript:void(0)">
+    <p class="sub">Escribe el código que te dio el dueño del negocio. Solo lo pones una vez en este aparato.</p>
+    <label for="codigoEmpleado">Código</label>
+    <input id="codigoEmpleado" class="codigo" required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345">
+    <button type="submit">Entrar</button>
+  </form>
+
   <div id="conGoogle" hidden><p class="sub o">o</p><button type="button" class="google" id="entrarGoogle">Continuar con Google</button></div>
   <button class="texto alternar" id="alternar" type="button">Ya tengo cuenta, entrar</button>
+  <button class="texto" id="soyEmpleado" type="button">Soy empleado, tengo un código</button>
   <div id="mensaje" class="mensaje" role="status"></div>
   <button type="button" class="claro instalar" data-instalar hidden></button>
 </div></div>
@@ -63,8 +71,9 @@
     cliente.auth.getSession().then(({ data }) => { if (data.session) location.replace('panel.html'); });
   }
 
+  let hayGoogle = false;
   // El botón de Google aparece solo cuando está activado en Supabase.
-  fetch(SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: SUPABASE_KEY } }).then((r) => r.json()).then((j) => { document.getElementById('conGoogle').hidden = !j.external?.google; }).catch(() => {});
+  fetch(SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: SUPABASE_KEY } }).then((r) => r.json()).then((j) => { hayGoogle = !!j.external?.google; document.getElementById('conGoogle').hidden = !hayGoogle || !document.getElementById('formEmpleado').classList.contains('oculto'); }).catch(() => {});
   document.getElementById('entrarGoogle').addEventListener('click', async () => {
     const { error } = await cliente.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL('panel.html', location.href).href } });
     if (error) mostrar('No se pudo abrir Google. Inténtalo otra vez.', 'error');
@@ -87,9 +96,11 @@
   });
 
   function verFormulario(id, titulo) {
-    ['formRegistro', 'formLogin', 'formOlvide'].forEach((f) => document.getElementById(f).classList.toggle('oculto', f !== id));
+    ['formRegistro', 'formLogin', 'formOlvide', 'formEmpleado'].forEach((f) => document.getElementById(f).classList.toggle('oculto', f !== id));
     document.getElementById('titulo').textContent = titulo;
-    document.getElementById('alternar').classList.toggle('oculto', id === 'formOlvide');
+    document.getElementById('alternar').classList.toggle('oculto', id === 'formOlvide' || id === 'formEmpleado');
+    document.getElementById('conGoogle').hidden = id === 'formEmpleado' || !hayGoogle;
+    document.getElementById('soyEmpleado').textContent = id === 'formEmpleado' ? 'Soy el dueño' : 'Soy empleado, tengo un código';
     mensaje.textContent = '';
   }
   document.getElementById('olvide').addEventListener('click', () => {
@@ -107,6 +118,30 @@
     if (error) return mostrar(enEspanol(error), 'error');
     mostrar('Si ese correo tiene cuenta, te llega un enlace en unos minutos. Revisa también el correo no deseado.', 'ok');
   });
+  document.getElementById('soyEmpleado').addEventListener('click', () => {
+    const abrir = document.getElementById('formEmpleado').classList.contains('oculto');
+    verFormulario(abrir ? 'formEmpleado' : 'formLogin', 'Entrar');
+    document.getElementById('alternar').textContent = 'No tengo cuenta, crear una';
+    if (abrir) document.getElementById('codigoEmpleado').focus();
+  });
+  document.getElementById('formEmpleado').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!cliente) return mostrar('No se pudo cargar el sistema. Recarga la página e inténtalo de nuevo.', 'error');
+    const boton = e.target.querySelector('[type=submit]'); boton.disabled = true; mostrar('Entrando...', 'ok');
+    try {
+      const r = await fetch(SUPABASE_URL + '/functions/v1/panel', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY }, body: JSON.stringify({ codigo_empleado: document.getElementById('codigoEmpleado').value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error('código'), { amable: j.error });
+      const { error } = await cliente.auth.verifyOtp({ token_hash: j.pase, type: 'magiclink' });
+      if (error) throw error;
+      marcarEmpleado(j.nombre); location.replace('panel.html#chats');
+    } catch (x) { console.error(x); boton.disabled = false; mostrar(x.amable || 'No se pudo entrar. Revisa tu internet y pide otro código.', 'error'); }
+  });
+  if (['#empleado', '#quitado', '#cerrado'].includes(location.hash)) {
+    document.getElementById('soyEmpleado').click();
+    if (location.hash === '#quitado') mostrar('Tu acceso ya no está activo. Pídele un código al dueño.', 'error');
+    if (location.hash === '#cerrado') mostrar('El plan del negocio no incluye empleados en este momento. Avísale al dueño.', 'error');
+  }
   if (location.hash === '#olvide') document.getElementById('alternar').click(), document.getElementById('olvide').click();
 
   document.getElementById('formRegistro').addEventListener('submit', async (e) => {
