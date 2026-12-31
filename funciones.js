@@ -15,7 +15,7 @@ async function cargarFunciones() {
 async function pintarFunciones() {
   const z = $('#zonaFunciones'); if (!z) return;
   if (!await cargarFunciones()) { z.innerHTML = '<p class="error">No se pudo cargar. Revisa tu internet.</p>'; return; }
-  z.innerHTML = F.mias.map((f) => `<div class="funcion${f.incluida ? '' : ' cerrada'}"><div><h2>${escapar(f.nombre)}</h2><p class="sub">${escapar(f.detalle)}</p>${f.incluida ? '' : `<p class="candado">🔒 ${f.en_pro ? 'Disponible en el plan Pro' : f.en_basico ? 'Disponible en el plan Básico' : 'No está en tu plan'}. <a href="#plan">Ver mi plan</a></p>`}</div>
+  z.innerHTML = F.mias.map((f) => `<div class="funcion${f.incluida ? '' : ' cerrada'}"><div><h2>${escapar(f.nombre)}</h2><p class="sub">${escapar(f.detalle)}</p>${f.incluida ? '' : `<p class="candado">🔒 ${f.en_basico ? 'Disponible en el plan Básico' : f.en_pro ? 'Disponible en el plan Pro' : 'No está en tu plan'}. <a href="#plan">Ver mi plan</a></p>`}</div>
     ${f.incluida ? `<label class="interruptor"><input type="checkbox" role="switch" data-funcion="${f.clave}" aria-label="${escapar(f.nombre)}"${f.prendida ? ' checked' : ''}><span>${f.prendida ? 'Prendida' : 'Apagada'}</span></label>` : ''}</div>`).join('');
 }
 document.addEventListener('change', async (e) => {
@@ -33,8 +33,8 @@ async function pintarReparto(cambio) {
   const { data, error } = await cliente.rpc('admin_funciones', cambio || {});
   if (error) { console.error(error); z.innerHTML = '<p class="error">No se pudo cargar.</p>'; return; }
   F.todas = data;
-  const casilla = (f, plan) => `<td><input type="checkbox" data-reparto="${f.clave}" data-enplan="${plan}" aria-label="${escapar(f.nombre)} en el plan ${plan === 'pro' ? 'Pro' : 'Básico'}"${f[plan] ? ' checked' : ''}></td>`;
-  z.innerHTML = `<table class="reparto"><thead><tr><th scope="col">Función</th><th scope="col">Básico</th><th scope="col">Pro</th></tr></thead><tbody>${data.map((f) => `<tr><th scope="row">${escapar(f.nombre)}${f.lista ? '' : '<small>Sin construir: el cliente no la ve</small>'}</th>${casilla(f, 'basico')}${casilla(f, 'pro')}</tr>`).join('')}</tbody></table>`;
+  const casilla = (f, plan) => `<td><input type="checkbox" data-reparto="${f.clave}" data-enplan="${plan}" aria-label="${escapar(f.nombre)} en el plan ${{ inicio: 'Inicio', basico: 'Básico', pro: 'Pro' }[plan]}"${f[plan] ? ' checked' : ''}></td>`;
+  z.innerHTML = `<table class="reparto"><thead><tr><th scope="col">Función</th><th scope="col">Inicio<small>Oculto</small></th><th scope="col">Básico</th><th scope="col">Pro</th></tr></thead><tbody>${data.map((f) => `<tr><th scope="row">${escapar(f.nombre)}${f.lista ? '' : '<small>Sin construir: el cliente no la ve</small>'}</th>${casilla(f, 'inicio')}${casilla(f, 'basico')}${casilla(f, 'pro')}</tr>`).join('')}</tbody></table>`;
 }
 document.addEventListener('change', (e) => {
   const k = e.target.dataset?.reparto; if (!k) return;
