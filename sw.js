@@ -1,4 +1,4 @@
-const CACHE = 'asistente-wa-v89';
+const CACHE = 'asistente-wa-v90';
 const ARCHIVOS = [
   './',
   './registro.html',
@@ -60,6 +60,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method === 'POST' && url.origin === self.location.origin && url.pathname.endsWith('/compartir')) return event.respondWith(guardarCompartido(event.request));
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('.mp4')) return; // los videos se piden por partes y no se guardan
   event.respondWith(
     fetch(event.request)
       .then((resp) => {

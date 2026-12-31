@@ -47,7 +47,15 @@ function revisarPreparacion() {
   const c = JSON.stringify([!!U || usoMal, U?.cuenta?.preparacion]); if (!conexionLista || c === claveCuenta) return;
   claveCuenta = c; pintarConexion(!!porPreparar() || !document.getElementById('conectarWA'));
 }
+// Video de cómo conectar: abierto para quien no ha conectado; cerrado, pero a la mano, para los demás.
+function mostrarVideo() {
+  const v = document.getElementById('videoConectar'); if (!v || !v.hidden) return;
+  v.hidden = false; v.open = conexion?.estado !== 'activa' && !porPreparar();
+  v.addEventListener('toggle', () => { if (!v.open) v.querySelector('video').pause(); });
+  window.addEventListener('hashchange', () => v.querySelector('video').pause());
+}
 function pintarConexion(todo) {
+  mostrarVideo();
   const c = document.getElementById('conexion'), b = document.getElementById('conectarWA');
   if (b && !todo) { b.disabled = !listoMeta(); b.textContent = listoMeta() ? 'Conectar mi WhatsApp' : 'Cargando…'; return; }
   if (conexion?.estado === 'activa') {
