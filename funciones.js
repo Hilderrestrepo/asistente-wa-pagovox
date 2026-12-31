@@ -34,11 +34,10 @@ async function pintarReparto(cambio) {
   if (error) { console.error(error); z.innerHTML = '<p class="error">No se pudo cargar.</p>'; return; }
   F.todas = data;
   const casilla = (f, plan) => `<td><input type="checkbox" data-reparto="${f.clave}" data-enplan="${plan}" aria-label="${escapar(f.nombre)} en el plan ${{ inicio: 'Inicio', basico: 'Básico', pro: 'Pro' }[plan]}"${f[plan] ? ' checked' : ''}></td>`;
-  // Arriba las de todos los planes, luego las de Básico y Pro, las de solo Pro y, al final, las que no están en ninguno.
-  const grupo = (f) => !f.lista ? 5 : f.inicio && f.basico && f.pro ? 0 : !f.inicio && f.basico && f.pro ? 1 : !f.inicio && !f.basico && f.pro ? 2 : f.inicio || f.basico || f.pro ? 3 : 4;
-  const TITULOS = ['En todos los planes', 'En Básico y Pro', 'Solo en Pro', 'Otras combinaciones', 'En ningún plan', 'Sin construir: el cliente no las ve'];
-  const orden = [...data].sort((a, b) => grupo(a) - grupo(b)); // dentro de cada grupo queda el orden de siempre
-  z.innerHTML = `<table class="reparto"><thead><tr><th scope="col">Función</th><th scope="col">Inicio<small>Oculto</small></th><th scope="col">Básico</th><th scope="col">Pro</th></tr></thead><tbody>${orden.map((f, i) => `${!i || grupo(orden[i - 1]) !== grupo(f) ? `<tr class="grupo-plan"><th colspan="4" scope="colgroup">${TITULOS[grupo(f)]}</th></tr>` : ''}<tr${cambio?.p_clave === f.clave ? ' class="movida"' : ''}><th scope="row">${escapar(f.nombre)}</th>${casilla(f, 'inicio')}${casilla(f, 'basico')}${casilla(f, 'pro')}</tr>`).join('')}</tbody></table>`;
+  // Lo marcado sube y lo que no tiene ninguna marca queda abajo (como un orden alfabético: primero Inicio, luego Básico, luego Pro).
+  const marcas = (f) => f.inicio * 4 + f.basico * 2 + f.pro * 1;
+  const orden = [...data].sort((a, b) => marcas(b) - marcas(a)); // con las mismas marcas queda el orden de siempre
+  z.innerHTML = `<table class="reparto"><thead><tr><th scope="col">Función</th><th scope="col">Inicio<small>Oculto</small></th><th scope="col">Básico</th><th scope="col">Pro</th></tr></thead><tbody>${orden.map((f) => `<tr${cambio?.p_clave === f.clave ? ' class="movida"' : ''}><th scope="row">${escapar(f.nombre)}${f.lista ? '' : '<small>Sin construir: el cliente no la ve</small>'}</th>${casilla(f, 'inicio')}${casilla(f, 'basico')}${casilla(f, 'pro')}</tr>`).join('')}</tbody></table>`;
 }
 document.addEventListener('change', (e) => {
   const k = e.target.dataset?.reparto; if (!k) return;
