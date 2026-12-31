@@ -39,6 +39,16 @@ async function mirarCobro() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) mirarCobro(); });
 // Primero escoge Básico o Pro; con el que escoja se crea el QR.
 let PLANES = null, planEscogido = null;
+// Primero lo que trae desde el plan más económico; en Pro, lo que solo trae Pro va aparte y resaltado.
+function loQueTrae(p, planes) {
+  const de = (clave) => planes.find((x) => x.clave === clave)?.funciones || [];
+  const basico = de('basico'), inicio = de('inicio');
+  const peso = (f) => inicio.includes(f) ? 0 : basico.includes(f) ? 1 : 2;
+  const l = [...p.funciones].sort((a, b) => peso(a) - peso(b));
+  const fila = (f, c = '') => `<span class="${c}">✓ ${escapar(f)}</span>`;
+  const solo = p.clave === 'pro' && basico.length ? l.filter((f) => !basico.includes(f)) : [];
+  return `<small class="lo-trae">${l.filter((f) => !solo.includes(f)).map((f) => fila(f)).join('')}${solo.length ? `<b>Y además, solo en ${escapar(p.nombre)}:</b>${solo.map((f) => fila(f, 'solo')).join('')}` : ''}</small>`;
+}
 function pintarPlanes() {
   const { planes, deuda } = PLANES;
   const tarjeta = (p) => p.mensajes > GRATIS_META && !U.tarjeta ? `<small class="ocre">Para pasar de ${enMiles(GRATIS_META)} mensajes debes poner tu tarjeta en Meta.</small>` : '';
@@ -46,7 +56,7 @@ function pintarPlanes() {
     <div class="planes-pago">${planes.map((p) => `<button type="button" class="claro" data-escogerplan="${escapar(p.clave)}"${p.permitido ? '' : ' disabled'}>
       <b>${escapar(p.nombre)}${p.actual ? ' <em>el tuyo</em>' : ''}</b><span>${pesos(p.precio + (p.extras?.total || 0))} al mes, ${enMiles(p.mensajes)} mensajes</span>
       ${p.extras?.total ? `<small>Incluye tus adicionales: ${p.extras.lista.map((x) => `${escapar(x.nombre)} ${pesos(x.precio)}`).join(', ')}</small>` : ''}${p.convierte ? `<small class="ocre">Lo que te queda pasa a ${p.convierte.dias} días de ${escapar(p.nombre)}. Si pagas hoy, vas hasta el ${fechaDe(p.convierte.hasta)}.</small>` : ''}
-      ${p.clave === 'pro' ? '<small class="verde"><b>Incluye tu licencia de PagoVox por 30 días.</b> Sola vale ${pesos(PAGOVOX_SOLO)}.</small>' : ''}<small>${p.funciones.map(escapar).join(' · ')}</small>${tarjeta(p)}${p.permitido ? '' : '<small>Disponible cuando se venza tu plan.</small>'}</button>`).join('')}</div>
+      ${p.clave === 'pro' ? `<small class="verde"><b>Incluye tu licencia de PagoVox por 30 días.</b> Sola vale ${pesos(PAGOVOX_SOLO)}.</small>` : ''}${loQueTrae(p, planes)}${tarjeta(p)}${p.permitido ? '' : '<small>Disponible cuando se venza tu plan.</small>'}</button>`).join('')}</div>
     <div class="botones">${cerrarCobro}</div>`);
 }
 async function abrirCobro() {
