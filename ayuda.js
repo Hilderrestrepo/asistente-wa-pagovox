@@ -6,6 +6,7 @@ async function cargarHorario() {
   if (error) { console.error(error); $('#zonaHorario').innerHTML = $('#zonaSeguimiento').innerHTML = '<p class="error">No se pudo cargar. Recarga la página.</p>'; return; }
   pintarSeguimiento(data[0]);
   horario = data[0] || { semana: TIPOS_NEGOCIO.tienda.semana, festivo: null, excepciones: {}, dias_cotizacion: 7 };
+  pintarVacaciones(!!data[0]);
   $('#zonaHorario').innerHTML = `${data[0]?.revisado ? '' : '<p class="nota" style="margin-bottom:12px"><b>Este horario es de ejemplo.</b> Cámbialo si hace falta y toca Guardar.</p>'}<form id="formHorario">${DIAS_SEM.map(([k, n]) => {
     const r = k === 'f' ? horario.festivo : horario.semana[k];
     return `<div class="dia-hor"><label class="marca-disp"><input type="checkbox" data-dia="${k}"${r ? ' checked' : ''}> ${n}</label><span class="horas"${r ? '' : ' hidden'}><input type="time" data-de="${k}" aria-label="${n}, abre" value="${r?.[0] || '08:00'}"> a <input type="time" data-a="${k}" aria-label="${n}, cierra" value="${r?.[1] || '18:00'}"></span><span class="sub"${r ? ' hidden' : ''}>Cerrado</span></div>`;
@@ -28,8 +29,37 @@ document.addEventListener('submit', async (ev) => {
   const { data, error } = await cliente.from('horarios').upsert({ agente_id: agente.id, semana, festivo, excepciones: horario.excepciones || {}, dias_cotizacion: horario.dias_cotizacion || 7, revisado: true }).select('*');
   b.disabled = false;
   if (error || !data?.length) { console.error(error); return mostrar('mensajeHorario', 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
-  horario = data[0]; pintarSeguimiento(horario); mostrar('mensajeHorario', 'Horario guardado. El bot ya lo usa.', 'ok');
+  horario = data[0]; pintarSeguimiento(horario); pintarVacaciones(true); mostrar('mensajeHorario', 'Horario guardado. El bot ya lo usa.', 'ok');
 });
+
+// Vacaciones: el bot sigue contestando y cuenta qué día abren.
+const hoyCol = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+const diaBonito = (iso) => new Date(iso + 'T17:00:00Z').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Bogota' });
+function pintarVacaciones(guardado) {
+  const z = $('#zonaVacaciones'); if (!z) return;
+  if (!guardado) { z.innerHTML = '<h2>🏖️ Vacaciones</h2><p class="sub">Primero guarda tu horario, aquí abajo.</p>'; return; }
+  const v = horario.vacaciones && horario.vacaciones.hasta > hoyCol() ? horario.vacaciones : null, ya = v && v.desde <= hoyCol();
+  z.innerHTML = `<h2>🏖️ Vacaciones</h2>${v ? `<p class="nota"><b>${ya ? 'Están de vacaciones.' : `Cierran el ${diaBonito(v.desde)}.`}</b> El bot les dice a tus clientes que abren el <b>${diaBonito(v.hasta)}</b>. Ese día vuelve solo a lo normal.</p>` : '<p class="sub">El bot sigue contestando y cotizando, y les cuenta a tus clientes qué día vuelven a abrir.</p>'}
+    <form id="formVacaciones"><div class="filtros"><div><label for="vacDesde">Primer día cerrado</label><input type="date" id="vacDesde" min="${hoyCol()}" value="${v?.desde || ''}" required></div><div><label for="vacHasta">Vuelven a abrir el</label><input type="date" id="vacHasta" min="${hoyCol()}" value="${v?.hasta || ''}" required></div></div>
+    <label class="marca-disp" style="margin-top:12px"><input type="checkbox" id="vacPedidos"${v && !v.pedidos ? '' : ' checked'}> Recibir pedidos y pagos para despachar al volver</label><p class="sub">Si la quitas, el bot solo da precios y cotiza, y les dice que confirmen cuando abran.</p>
+    <label for="vacMensaje">Algo que quieras que cuente (opcional)</label><input id="vacMensaje" maxlength="300" autocomplete="off" placeholder="Feliz año. Los despachos salen desde el martes" value="${escapar(v?.mensaje || '')}">
+    <div class="botones"><button type="submit">Guardar vacaciones</button>${v ? '<button type="button" class="texto" id="quitarVacaciones">Quitar</button>' : ''}</div><div id="mensajeVacaciones" class="mensaje" role="status"></div></form>`;
+}
+async function guardarVacaciones(vacaciones, dice) {
+  const bs = document.querySelectorAll('#formVacaciones button'); bs.forEach((b) => { b.disabled = true; });
+  const { data, error } = await cliente.from('horarios').update({ vacaciones }).eq('agente_id', agente.id).select('*');
+  if (error || !data?.length) { console.error(error); bs.forEach((b) => { b.disabled = false; }); return mostrar('mensajeVacaciones', 'No se pudo guardar. Inténtalo otra vez.', 'error'); }
+  horario.vacaciones = data[0].vacaciones; pintarVacaciones(true); mostrar('mensajeVacaciones', dice, 'ok');
+}
+document.addEventListener('submit', (ev) => {
+  if (ev.target.id !== 'formVacaciones') return; ev.preventDefault();
+  const desde = $('#vacDesde').value, hasta = $('#vacHasta').value;
+  if (!desde || !hasta || hasta <= desde) return mostrar('mensajeVacaciones', 'El día que abren debe ser después del día que cierran.', 'error');
+  if (hasta <= hoyCol()) return mostrar('mensajeVacaciones', 'Esas fechas ya pasaron.', 'error');
+  if ((Date.parse(hasta) - Date.parse(desde)) / 864e5 > 60) return mostrar('mensajeVacaciones', 'Son más de 60 días. Revisa las fechas.', 'error');
+  guardarVacaciones({ desde, hasta, pedidos: $('#vacPedidos').checked, mensaje: $('#vacMensaje').value.trim() }, 'Guardadas. El bot ya lo sabe.');
+});
+document.addEventListener('click', (ev) => { if (ev.target.id === 'quitarVacaciones') guardarVacaciones(null, 'Listo. El bot atiende como siempre.'); });
 
 // Seguimiento de cotizaciones sin respuesta.
 const HORAS_SEG = [1, 2, 3, 4, 6, 8, 12];
