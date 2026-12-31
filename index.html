@@ -18,8 +18,8 @@
 <link rel="icon" href="logo-192.png">
 <link rel="apple-touch-icon" href="logo-lleno-180.png">
 <script>
-// Quien ya tiene la sesión abierta sigue derecho a su panel, como antes. Con ?ver=1 se queda en esta página.
-try { if (!/[?&]ver=1/.test(location.search) && localStorage.getItem('sb-loolmnaqyvyxkfjlvvja-auth-token')) location.replace('registro.html'); } catch {}
+// Quien ya tiene la sesión abierta sigue derecho a su panel, como antes. Con ?ver=1 o un enlace especial (?p=) se queda en esta página.
+try { if (!/[?&](ver=1|p=)/.test(location.search) && localStorage.getItem('sb-loolmnaqyvyxkfjlvvja-auth-token')) location.replace('registro.html'); } catch {}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Asistente WA PagoVox","alternateName":["Asistente WA","Asistente de WhatsApp PagoVox"],"applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS, Windows","inLanguage":"es-CO","url":"https://asistente-wa-pagovox.onrender.com/","image":"https://asistente-wa-pagovox.onrender.com/logo-512.png","description":"Asistente con inteligencia artificial que contesta el WhatsApp de un negocio: precios, cotizaciones, pedidos y citas.","offers":[{"@type":"Offer","name":"Básico","price":"80000","priceCurrency":"COP"},{"@type":"Offer","name":"Pro","price":"120000","priceCurrency":"COP"}]}
@@ -74,6 +74,8 @@ a{color:var(--azul)}img,video{display:block;max-width:100%}
 .plan ul{padding-left:20px;display:grid;gap:7px;margin-bottom:10px}.plan .boton{margin-top:auto}.plan.pro .boton{background:var(--amarillo);color:var(--tinta)}
 .incluye{padding:16px 18px;border-radius:14px;background:var(--amarillo);color:var(--tinta)}.incluye b{font-size:18px}.incluye p{margin-top:4px;font-size:16px;line-height:1.4}
 .meta{margin-top:26px;padding-top:20px;border-top:4px solid var(--tinta);max-width:54em}.meta p{margin-top:8px}.meta .chico{font-size:15px;color:var(--gris)}
+.plan.especial{border:4px solid var(--rojo)}.plan.especial em{align-self:start;padding:5px 14px;border-radius:99px;background:#c21c40;color:#fff;font-style:normal;font-weight:700;font-size:15px}.plan .enlace{text-align:center;font-weight:700}
+@media(min-width:1000px){.tarjetas.tres{grid-template-columns:repeat(3,minmax(0,1fr))}.tres .plan{padding:28px 24px}.tres .precio{font-size:42px}}
 /* Preguntas */
 details{border-bottom:1px solid #ccd2e6}summary{padding:18px 0;font-size:19px;font-weight:700;cursor:pointer}details p{padding:0 0 20px;max-width:44em;color:var(--gris)}.lista{margin-top:20px}
 .cierre{color:#fff;text-align:center}.cierre .centro{display:grid;gap:18px;justify-items:center}.cierre p{font-size:19px}.cierre .boton{background:#fff;color:var(--tinta)}.cierre .botones{justify-content:center}.cierre .boton.borde{background:none;color:#fff}
@@ -208,6 +210,19 @@ footer{padding:30px max(5vw,18px);background:var(--tinta);color:#d5dbf4;font-siz
     const uno = p.meta_servicio_usd * p.dolar, promo = p.meta_marketing_usd * p.dolar; if (!(uno > 0 && promo > 0)) return;
     poner('cadaUno', `$${num(uno, uno < 10 ? 1 : 0)} COP`); poner('porMil', `$${num(Math.round(uno * 10) * 100, 0)} COP`); poner('cadaAviso', `$${num(p.meta_utilidad_usd * p.dolar, 1)} COP`); poner('cadaPromo', `$${num(promo, 0)} COP`);
     poner('dolarDia', new Date(`${f.slice(0, 4)}-${f.slice(4, 6)}-${f.slice(6)}T12:00:00Z`).toLocaleDateString('es-CO', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })); poner('dolarValor', '$' + num(p.dolar, 2));
+  }).catch(() => {});
+  // Plan por enlace especial: sus datos no están en esta página, los da el servidor solo con el código correcto.
+  const codigo = new URLSearchParams(location.search).get('p');
+  if (codigo) fetch('https://loolmnaqyvyxkfjlvvja.supabase.co/rest/v1/rpc/plan_por_enlace', { method: 'POST', headers: { apikey: 'sb_publishable_UJkSzsk35-JqHWZgQzUaRQ_jXtI17lD', 'content-type': 'application/json' }, body: JSON.stringify({ p_codigo: codigo }) }).then((r) => r.ok ? r.json() : null).then((p) => {
+    if (!(p?.precio > 0)) return;
+    const caja = document.querySelector('.tarjetas'), t = document.createElement('article'), pon = (tag, texto, clase, donde = t) => { const e = document.createElement(tag); e.textContent = texto; if (clase) e.className = clase; donde.append(e); return e; };
+    t.className = 'plan especial'; pon('em', 'Especial para ti'); pon('h3', p.nombre);
+    const precio = pon('p', `$${num(p.precio, 0)} `, 'precio'); pon('small', 'COP al mes', '', precio);
+    pon('p', `${num(p.mensajes, 0)} mensajes al mes, unas ${num(Math.round(p.mensajes / 5), 0)} conversaciones. Para empezar.`);
+    const l = pon('ul', ''); for (const x of ['Respuestas, cotizaciones y pedidos', 'Todos tus productos, con fotos', 'Contesta de noche y festivos', 'Saludo con el nombre del cliente', 'Pasas a otro plan cuando quieras']) pon('li', x, '', l);
+    const b = pon('a', 'Quiero este plan', 'boton'); b.href = 'https://wa.me/573214098818?text=' + encodeURIComponent(`Hola, quiero el plan ${p.nombre} de $${num(p.precio, 0)} del Asistente WA`);
+    const g = pon('a', 'Probar gratis primero', 'enlace'); g.href = 'registro.html';
+    caja.classList.add('tres'); caja.prepend(t);
   }).catch(() => {});
 }
 </script>
