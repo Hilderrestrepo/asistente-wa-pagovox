@@ -67,6 +67,7 @@ a{color:var(--azul)}img,video{display:block;max-width:100%}
 .plan{padding:30px clamp(20px,3vw,36px);border-radius:22px;background:#fff;display:flex;flex-direction:column;gap:14px}.plan.pro{background:var(--azul);color:#fff}
 .plan .precio{font-size:clamp(38px,5vw,52px);font-weight:800;letter-spacing:-.03em;line-height:1}.plan .precio small{font-size:17px;font-weight:600;letter-spacing:0}
 .plan ul{padding-left:20px;display:grid;gap:7px;margin-bottom:10px}.plan .boton{margin-top:auto}.plan.pro .boton{background:var(--amarillo);color:var(--tinta)}
+.incluye{padding:16px 18px;border-radius:14px;background:var(--amarillo);color:var(--tinta)}.incluye b{font-size:18px}.incluye p{margin-top:4px;font-size:16px;line-height:1.4}
 .planes .chico{margin-top:18px;font-size:15px;max-width:52em}
 /* Preguntas */
 details{border-bottom:1px solid #ccd2e6}summary{padding:18px 0;font-size:19px;font-weight:700;cursor:pointer}details p{padding:0 0 20px;max-width:44em;color:var(--gris)}.lista{margin-top:20px}
@@ -149,8 +150,9 @@ footer{padding:30px max(5vw,18px);background:var(--tinta);color:#d5dbf4;font-siz
     <article class="plan"><h3>Básico</h3><p class="precio">$80.000 <small>al mes</small></p><p>1.000 mensajes al mes.</p>
       <ul><li>Respuestas, cotizaciones y pedidos</li><li>Agenda de citas</li><li>Menú con enlace y QR</li><li>Saludo con el nombre del cliente</li><li>Resumen de cada día</li></ul>
       <a class="boton" href="registro.html">Probar gratis</a></article>
-    <article class="plan pro"><h3>Pro</h3><p class="precio">$120.000 <small>al mes</small></p><p>2.000 mensajes al mes. Todo lo del Básico y además:</p>
-      <ul><li>Confirma los comprobantes cuando la plata entra, con PagoVox</li><li>Le avisa al cliente: alistado, enviado o entregado</li><li>Varios empleados, cada uno con su código</li><li>Clientes que escribieron en la noche</li><li>Conexión con tu Claude o ChatGPT</li></ul>
+    <article class="plan pro"><h3>Pro</h3><p class="precio">$120.000 <small>al mes</small></p><p>2.000 mensajes al mes. Todo lo del Básico, más opciones y tu licencia de PagoVox.</p>
+      <div class="incluye"><b>Incluye la licencia de PagoVox</b><p>Avisa en voz alta cada pago que te entra, en tu celular y tu computador. Sola vale $40.000 al mes.</p></div>
+      <ul><li>Confirma solo los comprobantes cuando la plata entra</li><li>Le avisa al cliente: alistado, enviado o entregado</li><li>Varios empleados, cada uno con su código</li><li>Clientes que escribieron en la noche</li><li>Conexión con tu Claude o ChatGPT</li></ul>
       <a class="boton" href="registro.html">Probar gratis</a></article>
   </div>
   <p class="chico">Meta, la empresa de WhatsApp, puede cobrarte aparte si pasas de 1.000 mensajes en el mes o si envías plantillas. Ese cobro va a tu tarjeta en Meta, no a nosotros.</p>
@@ -162,9 +164,10 @@ footer{padding:30px max(5vw,18px);background:var(--tinta);color:#d5dbf4;font-siz
     <details open><summary>¿Tengo que cambiar de número?</summary><p>No. Conectas el número que ya usas en WhatsApp Business y sigues escribiendo desde tu celular cuando quieras.</p></details>
     <details><summary>¿Puedo contestar yo?</summary><p>Sí. Tomas el chat desde el panel o desde tu celular, y el asistente no se mete mientras tú atiendes.</p></details>
     <details><summary>¿Y si no sabe la respuesta?</summary><p>Te avisa para que atiendas tú. Trabaja con la información que le das, así que entre más completa, mejor contesta. Como toda inteligencia artificial, se puede equivocar: por eso lo pruebas antes de conectarlo.</p></details>
-    <details><summary>¿Cómo confirma los pagos?</summary><p>Con PagoVox, nuestra aplicación que avisa en voz alta cuando te pagan. El asistente compara el comprobante con el pago que de verdad entró. Es del plan Pro y necesita PagoVox funcionando en tu negocio.</p></details>
+    <details><summary>¿Cómo confirma los pagos?</summary><p>Con PagoVox, nuestra aplicación que avisa en voz alta cuando te pagan. El asistente compara el comprobante con el pago que de verdad entró. Es del plan Pro, que ya trae la licencia. PagoVox debe quedar instalado y funcionando en tu negocio.</p></details>
+    <details><summary>¿Por qué el Pro cuesta $40.000 más?</summary><p>Porque incluye la licencia de PagoVox, que sola vale $40.000 al mes. O sea que las demás opciones del Pro no te cuestan más. Con cada pago del plan Pro se suman 30 días a tu licencia. Si ya tienes PagoVox, se suman a la que usas.</p></details>
     <details><summary>¿Funciona en celular y computador?</summary><p>Sí. El panel se abre en el navegador y se puede instalar como una aplicación.</p></details>
-    <details><summary>¿Qué pasa cuando se acaba la prueba?</summary><p>El asistente deja de contestar hasta que actives un plan. No se borra nada de lo que cargaste.</p></details>
+    <details><summary>¿Qué pasa cuando se acaba la prueba?</summary><p>El asistente deja de contestar hasta que actives un plan, Básico o Pro. No se borra nada de lo que cargaste.</p></details>
   </div>
 </div></section>
 

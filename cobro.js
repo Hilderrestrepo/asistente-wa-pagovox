@@ -46,7 +46,7 @@ function pintarPlanes() {
     <div class="planes-pago">${planes.map((p) => `<button type="button" class="claro" data-escogerplan="${escapar(p.clave)}"${p.permitido ? '' : ' disabled'}>
       <b>${escapar(p.nombre)}${p.actual ? ' <em>el tuyo</em>' : ''}</b><span>${pesos(p.precio + (p.extras?.total || 0))} al mes, ${enMiles(p.mensajes)} mensajes</span>
       ${p.extras?.total ? `<small>Incluye tus adicionales: ${p.extras.lista.map((x) => `${escapar(x.nombre)} ${pesos(x.precio)}`).join(', ')}</small>` : ''}${p.convierte ? `<small class="ocre">Lo que te queda pasa a ${p.convierte.dias} días de ${escapar(p.nombre)}. Si pagas hoy, vas hasta el ${fechaDe(p.convierte.hasta)}.</small>` : ''}
-      ${p.clave === 'pro' ? '<small class="verde">Incluye 30 días de PagoVox</small>' : ''}<small>${p.funciones.map(escapar).join(' · ')}</small>${tarjeta(p)}${p.permitido ? '' : '<small>Disponible cuando se venza tu plan.</small>'}</button>`).join('')}</div>
+      ${p.clave === 'pro' ? '<small class="verde"><b>Incluye tu licencia de PagoVox por 30 días.</b> Sola vale ${pesos(PAGOVOX_SOLO)}.</small>' : ''}<small>${p.funciones.map(escapar).join(' · ')}</small>${tarjeta(p)}${p.permitido ? '' : '<small>Disponible cuando se venza tu plan.</small>'}</button>`).join('')}</div>
     <div class="botones">${cerrarCobro}</div>`);
 }
 async function abrirCobro() {
