@@ -54,9 +54,11 @@ try { const n = localStorage.getItem('empleado'); if (n) EMP = { nombre: n, pago
 const marcarEmpleado = (n) => { try { n ? localStorage.setItem('empleado', n) : localStorage.removeItem('empleado'); } catch (_) { /* sin guardado local */ } };
 const MENU_EMPLEADO = [
   ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos']]],
-  ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes']]],
+  ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
   ['Este aparato', [['timbre', 'Timbre', 'panel.html#timbre']]],
 ];
+// El dueño siempre envía plantillas; un empleado solo si el dueño se lo permitió.
+const puedePl = () => !EMP || !!EMP.plantillas;
 async function salirEmpleado(motivo) {
   EMP = null; marcarEmpleado(null);
   try { await cliente.auth.signOut({ scope: 'local' }); } catch (e) { console.error(e); }
@@ -75,7 +77,7 @@ function pintarMenu(actual) {
     <button type="button" class="instalar-menu" data-instalar hidden></button>
     <button type="button" class="instalar-menu" data-alprender="ver" hidden>Inicio automático</button>
     <button type="button" class="instalar-menu" data-instalar="edge" hidden>Pasar a Edge (recomendado)</button>
-    <div class="sec" id="secciones">${(EMP ? MENU_EMPLEADO : MENU).map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
+    <div class="sec" id="secciones">${(EMP ? MENU_EMPLEADO.map(([g, xs]) => [g, xs.filter((x) => x[0] !== 'plantillas' || EMP.plantillas)]) : MENU).map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
     <div class="pie"><p id="negocio"></p><button type="button" data-salir>Cerrar sesión</button></div>`;
   marcarMenu(actual); pintarInstalar();
 }

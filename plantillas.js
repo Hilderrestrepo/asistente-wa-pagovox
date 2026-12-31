@@ -35,8 +35,8 @@ function verPlantillas() {
   const ver = l.filter((p) => !E.f.plantillas || grupoPl(p) === E.f.plantillas);
   const tarjeta = (p) => { const [t, col] = ESTADOS[p.estado] || [p.estado, '']; return `<article class="tarjeta plantilla"><header><h2>${escapar(tituloPl(p.nombre))}</h2><p class="fuerte ${col}">${t}</p><p class="sub">${TIPOS[p.tipo] || escapar(p.tipo)}, ${escapar({ es: 'Español', en: 'Inglés' }[p.idioma.split('_')[0]] || p.idioma)}</p></header><div class="fondo-wa">${globo(p)}</div>
     ${p.rechazo ? `<p class="sub">Motivo de Meta: ${escapar(p.rechazo.replace(/_/g, ' ').toLowerCase())}</p>` : ''}${p.estado === 'APPROVED' && !p.enviable ? `<p class="sub">${escapar(p.motivo)}</p>` : ''}
-    <div class="botones">${p.estado === 'APPROVED' && p.enviable ? `<button type="button" data-plenviar="${escapar(p.id)}">Enviar</button>` : ''}<button type="button" class="texto rojo" data-plborrar="${escapar(p.id)}">Borrar</button></div></article>`; };
-  return `<div class="hoja pila"><header class="cabeza"><div><h1>Plantillas</h1><p class="sub" style="margin-top:6px">Sirven para escribirle a un cliente cuando pasaron más de 24 horas desde su último mensaje. Meta las revisa antes de poder usarlas.</p></div><button type="button" data-plnueva>Crear plantilla</button></header>
+    <div class="botones">${p.estado === 'APPROVED' && p.enviable ? `<button type="button" data-plenviar="${escapar(p.id)}">Enviar</button><button type="button" class="claro" data-plvarios="${escapar(p.id)}">Enviar a varios</button>` : ''}${EMP ? '' : `<button type="button" class="texto rojo" data-plborrar="${escapar(p.id)}">Borrar</button>`}</div></article>`; };
+  return `<div class="hoja pila"><header class="cabeza"><div><h1>Plantillas</h1><p class="sub" style="margin-top:6px">Sirven para escribirle a un cliente cuando pasaron más de 24 horas desde su último mensaje. Meta las revisa antes de poder usarlas.</p></div>${EMP ? '' : '<button type="button" data-plnueva>Crear plantilla</button>'}</header>
     ${P.prueba ? '<p class="nota">Estas son las del número de prueba de Meta. Cuando conectes tu WhatsApp verás las de tu cuenta.</p>' : ''}
     ${P.error ? `<section class="tarjeta"><p class="vacio"><b>No se pudieron cargar</b>${escapar(P.error)}</p></section>` : ''}
     ${P.lista ? `<div class="cabeza">${fichas('plantillas', E.f.plantillas, [['', 'Todas', l.length], ['listas', 'Listas', n('listas')], ['revision', 'En revisión', n('revision')], ['no', 'Con problemas', n('no')]], 'Estado de las plantillas')}<button type="button" class="texto" data-plact>Actualizar</button></div>` : P.error ? '<button type="button" class="claro" data-plact style="align-self:flex-start">Intentar otra vez</button>' : '<p class="vacio">Cargando plantillas…</p>'}
@@ -59,7 +59,7 @@ async function trabajarPl(boton, texto, tarea) {
 const EJEMPLOS = [
   ['Recordatorio de cobro', 'UTILITY', 'Hola {{1}}, te recordamos que tienes un saldo pendiente de {{2}} con nosotros. Si ya pagaste, envíanos el comprobante por aquí.', ['Marta', '$68.500'], ['Ya pagué', 'Pago hoy']],
   ['Pedido en camino', 'UTILITY', 'Hola {{1}}, tu pedido {{2}} ya va en camino. Cualquier duda, respóndenos por este chat.', ['Marta', '1001'], []],
-  ['Oferta de la semana', 'MARKETING', 'Hola {{1}}, esta semana tenemos {{2}} en oferta. ¿Quieres que te apartemos tu pedido?', ['Marta', 'Detodito X12 a $26.400'], ['Sí, quiero', 'No, gracias']],
+  ['Oferta de la semana', 'MARKETING', 'Hola {{1}}, esta semana tenemos {{2}} en oferta. ¿Quieres que te apartemos tu pedido?', ['Marta', 'Detodito X12 a $26.400'], ['Sí, quiero', 'No, gracias', 'No más ofertas']],
 ];
 function crearPl() {
   P.foto = null;

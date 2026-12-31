@@ -19,7 +19,7 @@ function pintarEmpleados() {
   const c = EM.codigo;
   const estado = (e) => c?.id === e.id ? '' : e.codigo_hasta ? 'Tiene un código sin usar' : e.entro_en ? 'Entró con su código ' + cuando(e.entro_en) : 'Todavía no ha entrado';
   z.innerHTML = `${c ? `<div class="nota codigo-nuevo" role="status"><b>Código de ${escapar(c.nombre)}</b><p class="codigo-grande">${escapar(c.codigo)}</p><p>En su computador abre <b>${DIRECCION_EMPLEADOS}</b>, toca <b>Soy empleado, tengo un código</b> y lo escribe. Sirve una sola vez y vence en 24 horas.</p><div class="botones"><button type="button" data-emp="copiar">Copiar las instrucciones</button><button type="button" class="claro" data-emp="listo">Listo</button></div></div>` : ''}
-    ${EM.lista.map((e) => `<div class="empleado"><div><h2>${escapar(e.nombre)}</h2><p class="sub">${estado(e)}</p><label class="marca-disp"><input type="checkbox" data-emppagos="${e.id}"${e.pagos ? ' checked' : ''}> Puede confirmar pagos</label></div><div class="botones"><button type="button" class="claro" data-emp="codigo" data-id="${e.id}">Dar otro código</button><button type="button" class="texto" data-emp="quitar" data-id="${e.id}">Quitar</button></div></div>`).join('')}
+    ${EM.lista.map((e) => `<div class="empleado"><div><h2>${escapar(e.nombre)}</h2><p class="sub">${estado(e)}</p><label class="marca-disp"><input type="checkbox" data-emppagos="${e.id}"${e.pagos ? ' checked' : ''}> Puede confirmar pagos</label><label class="marca-disp"><input type="checkbox" data-empplantillas="${e.id}"${e.plantillas ? ' checked' : ''}> Puede enviar plantillas (Meta te las cobra)</label></div><div class="botones"><button type="button" class="claro" data-emp="codigo" data-id="${e.id}">Dar otro código</button><button type="button" class="texto" data-emp="quitar" data-id="${e.id}">Quitar</button></div></div>`).join('')}
     <form id="formEmpleadoNuevo" action="javascript:void(0)"><h2>Agregar un empleado</h2><label for="nombreEmpleado">Nombre</label><input id="nombreEmpleado" maxlength="30" autocomplete="off" placeholder="Kevin" required><p id="errorEmpleado" class="mensaje error" role="alert"></p><button type="submit">Crear y ver su código</button></form>
     <details class="guia"><summary>¿Qué ve un empleado?</summary><ul><li>Ve los <b>chats</b>, los <b>pagos</b>, los <b>pedidos</b> y los <b>clientes</b>. Puede contestar y pausar el bot en un chat.</li><li>No ve tu plan, los productos, las instrucciones ni la conexión. Tampoco puede apagar el bot.</li><li>En cada mensaje que escriba desde el panel queda su nombre.</li><li>Si contesta desde el celular o WhatsApp Web, no se sabe quién fue: sale como tuyo.</li><li>Lo que escriban desde el panel cuenta en los mensajes de tu plan.</li><li>Antes de darle el código, cierra tu sesión en ese computador.</li></ul></details>`;
 }
@@ -32,6 +32,10 @@ document.addEventListener('submit', (ev) => {
   if (ev.target.id !== 'formEmpleadoNuevo') return; ev.preventDefault();
   const nombre = $('#nombreEmpleado').value.trim();
   conEmpleado(ev.target.querySelector('[type=submit]'), async () => { EM.codigo = await pedirEmpleado({ empleado: 'crear', nombre }); await cargarEmpleados(); $('.codigo-nuevo')?.scrollIntoView({ block: 'center' }); });
+});
+document.addEventListener('change', (ev) => {
+  const id = ev.target.dataset?.empplantillas; if (!id) return; const i = ev.target, si = i.checked;
+  conEmpleado(i, async () => { const r = await cliente.rpc('permitir_plantillas', { p_id: id, p_si: si }); if (r.error || !r.data) { i.checked = !si; throw new Error('permiso'); } avisar(si ? 'Ya puede enviar plantillas.' : 'Ya no puede enviar plantillas.'); await cargarEmpleados(); });
 });
 document.addEventListener('change', (ev) => {
   const id = ev.target.dataset?.emppagos; if (!id) return; const i = ev.target, si = i.checked;

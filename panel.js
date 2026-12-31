@@ -20,6 +20,7 @@ async function traer() {
   ]);
   if (EMP) { // si lo quitaron o cambió su permiso, se nota aquí
     const x = fallo(a)?.[0]; if (!x || x.cerrado) { await salirEmpleado(x ? 'cerrado' : 'quitado'); throw new Error('sin acceso'); }
+    if (!!x.empleado.plantillas !== !!EMP.plantillas) return location.reload(); // le dieron o le quitaron las plantillas
     EMP = x.empleado; F.mias = [{ clave: 'avisos', incluida: true, prendida: EMP.avisos }];
   }
   if (fallo(a)[0]) { Object.assign(E.agente, a.data[0]); pintarBot(E.agente); }
@@ -87,7 +88,7 @@ function verChat() {
   const ms = E.msgs.map((m) => {
     return `<div class="m ${m.autor}"><div>${quienEscribio(m)}${dentroDelMensaje(m)}${puedeEnsenar(m) ? `<button type="button" class="texto ensenar-bot" data-ensenar="${escapar(m.id)}">🎓 Enseñarle al bot</button>` : ''}<small>${m.autor === 'cliente' ? 'Cliente, ' : ''}${cuando(m.enviado_en)}${marcaEntrega(m)}</small></div></div>`;
   }).join('') + verSalida(c.id);
-  const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + (EMP ? '' : `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`)
+  const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + (!puedePl() ? '' : `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`)
     : `${compositor(c)}${notaPausa(c, h)}${notaEnvio()}`;
   return `<section class="det" aria-label="Conversación"><header class="cab"><div class="quien"><button type="button" class="texto volver flecha" data-volver aria-label="Volver a los chats">←</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
     <div>${EMP ? '' : `<button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle nunca</button> `}${c.solo_bot ? `<button type="button" class="claro" data-revisado="${c.id}">Ya lo revisé</button> ` : ''}${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="claro" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Pausar el bot'}</button></div></header>
@@ -224,7 +225,7 @@ const atender = async (id) => fallo(await cliente.from('alertas').update({ atend
 async function abrirChat(id) { E.chat = id; E.msgs = []; pintar(); try { await traerMensajes(); pintar(true); } catch (e) { console.error(e); avisar('No se pudo abrir el chat.', true); } }
 const SECCIONES = ['inicio', 'chats', 'pagos', 'pedidos', 'clientes', 'plantillas', 'probar', 'comenzar', 'citas', 'carta'];
 const DEL_EMPLEADO = ['chats', 'pagos', 'pedidos', 'clientes', 'timbre'];
-const seccionDe = (s) => { const l = EMP ? DEL_EMPLEADO : SECCIONES; return l.includes(s) ? s : l[0]; };
+const seccionDe = (s) => { const l = EMP ? [...DEL_EMPLEADO, ...(EMP.plantillas ? ['plantillas'] : [])] : SECCIONES; return l.includes(s) ? s : l[0]; };
 function irA(sec) { if (sec.startsWith('chat-')) { E.sec = 'chats'; history.replaceState(null, '', '#chats'); return abrirChat(sec.slice(5)); } if (E.sec === 'chats' && sec !== 'chats') E.chat = null; // al volver a Chats sale la lista
   E.sec = seccionDe(sec); entrar(); pintar(true); }
 function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); if (E.sec === 'probar') cargarProbar(); if (E.sec === 'citas') refrescarCitas(); if (E.sec === 'carta') cargarCarta().then(() => pintar()); }
