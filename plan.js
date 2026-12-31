@@ -3,6 +3,10 @@ let U = null, usoMal = false, pagoMeta = null, enviosPl = null, NEG = null, mesN
 const enMiles = (n) => Number(n || 0).toLocaleString('es-CO');
 const aPesos = (usd) => usd * U.precios.dolar;
 const conDecimal = (n) => '$' + Number(n).toLocaleString('es-CO', { maximumFractionDigits: n < 10 ? 1 : 0 });
+// Lo que cobra Meta, siempre con COP: son pesos colombianos, calculados con el dólar oficial del día.
+const enCop = (n) => conDecimal(n) + ' COP';
+const porMil = (usd) => conDecimal(Math.round(aPesos(usd) * 10) * 100) + ' COP';
+const conQueDolar = () => { const f = String(U.precios.dolar_fecha || ''); return `Son valores aproximados y sin impuestos, con el dólar oficial${f ? ` del ${mesDe(`${f.slice(0, 4)}-${f.slice(4, 6)}-${f.slice(6)}`, { day: 'numeric' })}` : ''}: ${Number(U.precios.dolar).toLocaleString('es-CO', { style: 'currency', currency: 'COP', currencyDisplay: 'narrowSymbol' })} COP.`; };
 const mesDe = (f, d = {}) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CO', { timeZone: 'UTC', month: 'long', ...d });
 const primeroQueViene = () => { const f = new Date(U.mes + 'T12:00:00Z'); f.setUTCMonth(f.getUTCMonth() + 1); return '1 de ' + mesDe(f.toISOString().slice(0, 10)); };
 const GRATIS_META = 1000;
@@ -72,8 +76,8 @@ function estadoUso() {
 }
 function estadoMeta() {
   const pasa = U.enviados - GRATIS_META;
-  if (pasa > 0) return `Ya usaste los gratis. Por los otros ${enMiles(pasa)}, Meta te cobra unos ${conDecimal(pasa * aPesos(U.precios.meta_servicio_usd))} a tu tarjeta.`;
-  return `Meta regala ${enMiles(GRATIS_META)} mensajes al mes. Después cobra unos ${conDecimal(aPesos(U.precios.meta_servicio_usd))} por cada uno, y para eso necesitas tarjeta.`;
+  if (pasa > 0) return `Ya usaste los gratis. Por los otros ${enMiles(pasa)}, Meta te cobra unos <b>${enCop(pasa * aPesos(U.precios.meta_servicio_usd))}</b> a tu tarjeta. ${conQueDolar()}`;
+  return `Meta regala ${enMiles(GRATIS_META)} mensajes al mes. Después, cada uno cuesta unos <b>${enCop(aPesos(U.precios.meta_servicio_usd))}</b>: mil mensajes más son unos <b>${porMil(U.precios.meta_servicio_usd)}</b>. Para eso necesitas tarjeta. ${conQueDolar()}`;
 }
 const saldoUso = () => !U.cobra || !(U.saldo || U.compras.length) ? '' : `<p class="saldo-uso"><b>${enMiles(U.saldo)}</b> guardados en paquetes</p>`;
 // En Inicio.
@@ -82,7 +86,7 @@ const tarjetaUso = () => !U || enPrueba() ? '' : `<a class="tarjeta uso-inicio" 
 const notaEnvio = () => !U ? '' : U.cobra && (U.parado || U.enviados >= baseUso() - 50)
   ? `<p class="nota-envio"><b class="ocre">${U.enviados >= U.limite && U.saldo ? `Este mensaje gasta 1 de tu paquete. Te quedan ${enMiles(U.saldo)}.` : `Ya van ${enMiles(U.enviados)} mensajes este mes.`}</b> Contéstale desde tu WhatsApp: es gratis y no cuenta.</p>`
   : '<p class="nota-envio">Este mensaje cuenta en tu plan. Si contestas desde tu WhatsApp, es gratis.</p>';
-const notaPlantilla = (tipo) => !U ? 'Meta puede cobrarte este mensaje.' : `Meta te cobra cerca de <b>${conDecimal(costoPl(tipo))}</b> por esta plantilla. No gasta tus ${enMiles(U.limite)} mensajes.`;
+const notaPlantilla = (tipo) => !U ? 'Meta puede cobrarte este mensaje.' : `Meta te cobra cerca de <b>${enCop(costoPl(tipo))}</b> por esta plantilla. No gasta tus ${enMiles(U.limite)} mensajes.`;
 
 // ---------- Pantalla «Mi plan» ----------
 const enlaceTarjeta = () => pagoMeta?.portafolio ? `https://business.facebook.com/latest/billing_hub/accounts/details/?asset_id=${pagoMeta.cuenta}&business_id=${pagoMeta.portafolio}&placement=whatsapp_ads` : 'https://business.facebook.com/latest/billing_hub/accounts/';
@@ -95,7 +99,7 @@ function zonaTarjeta() {
     ${pagoMeta.portafolio ? '' : `<ol><li>Escoge el portafolio${pagoMeta.portafolio_nombre ? ` <b>${escapar(pagoMeta.portafolio_nombre)}</b>` : ' de tu negocio'}.</li><li>Entra a <b>Cuentas</b> y escoge tu cuenta de WhatsApp${pagoMeta.cuenta ? `, la que termina en <b>${escapar(pagoMeta.cuenta.slice(-4))}</b>` : ''}.</li><li>Toca <b>Agregar un método de pago</b>.</li></ol>`}`;
 }
 function zonaPlantillas() {
-  const m = U.pl_marketing, u = U.pl_utilidad, fila = (t, n, tipo) => `<tr><th scope="row">${t}<small>${conDecimal(costoPl(tipo))} cada una, más o menos</small></th><td class="der">${enMiles(n)}</td><td class="der">${conDecimal(n * costoPl(tipo))}</td></tr>`;
+  const m = U.pl_marketing, u = U.pl_utilidad, fila = (t, n, tipo) => `<tr><th scope="row">${t}<small>${enCop(costoPl(tipo))} cada una, más o menos</small></th><td class="der">${enMiles(n)}</td><td class="der">${conDecimal(n * costoPl(tipo))}</td></tr>`;
   return `<p>Las plantillas <b>no gastan tus ${enMiles(U.limite)} mensajes</b>. Meta las cobra aparte, desde la primera, a la tarjeta que tengas allá.</p>
     <table class="tabla-uso"><thead><tr><th>Tipo</th><th class="der">Enviadas</th><th class="der">Costo</th></tr></thead><tbody>${fila('Marketing', m, 'MARKETING')}${fila('Utilidad', u, 'UTILITY')}</tbody><tfoot><tr><th scope="row">Total</th><td class="der">${enMiles(m + u)}</td><td class="der">${conDecimal(m * costoPl('MARKETING') + u * costoPl('UTILITY'))}</td></tr></tfoot></table>
     ${m + u ? '<details class="guia" id="cualesPl"><summary>¿Cuáles envié?</summary><div id="listaPl"><p class="sub">Cargando…</p></div></details>' : ''}
@@ -152,7 +156,7 @@ const NO_PAQUETE = { sin_plan: 'Primero activa o renueva tu plan.', debe_paquete
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-paquete],[data-sipaquete]'); if (!b) return;
   const n = Number(b.dataset.paquete || b.dataset.sipaquete), p = U.paquetes.find((x) => x.mensajes === n);
-  if (b.dataset.paquete) return dialogoBot(`<h2>¿Agregar ${enMiles(n)} mensajes?</h2><p style="margin:8px 0 12px">Cuestan <b>${pesos(p.precio)}</b>, que se suman a tu próximo pago. Quedan activos de una vez, y los que no uses pasan al mes siguiente.</p><p class="sub">Aparte, Meta cobra a tu tarjeta unos ${conDecimal(aPesos(U.precios.meta_servicio_usd))} por cada mensaje después de los ${enMiles(GRATIS_META)} gratis.</p><p class="mensaje error" role="alert"></p><div class="botones"><button type="button" data-sipaquete="${n}">Sí, agregar</button><button type="button" class="claro" data-bot="cerrar">Cancelar</button></div>`);
+  if (b.dataset.paquete) return dialogoBot(`<h2>¿Agregar ${enMiles(n)} mensajes?</h2><p style="margin:8px 0 12px">Cuestan <b>${pesos(p.precio)}</b>, que se suman a tu próximo pago. Quedan activos de una vez, y los que no uses pasan al mes siguiente.</p><p class="sub">Aparte, Meta cobra a tu tarjeta unos ${enCop(aPesos(U.precios.meta_servicio_usd))} por cada mensaje después de los ${enMiles(GRATIS_META)} gratis: unos ${porMil(U.precios.meta_servicio_usd)} por mil.</p><p class="mensaje error" role="alert"></p><div class="botones"><button type="button" data-sipaquete="${n}">Sí, agregar</button><button type="button" class="claro" data-bot="cerrar">Cancelar</button></div>`);
   b.disabled = true;
   const { error } = await cliente.rpc('pedir_paquete', { p_mensajes: n, p_precio: p.precio });
   if (error) { console.error(error); b.disabled = false; $('#dlgBot .error').textContent = NO_PAQUETE[error.message] || 'No se pudo agregar. Revisa tu internet e inténtalo otra vez.'; return cargarUso(); }
