@@ -89,7 +89,7 @@ function verChat() {
   }).join('') + verSalida(c.id);
   const pie = vencio(c) ? '<p class="sub">Pasaron más de 24 horas desde su último mensaje. WhatsApp no permite escribirle hasta que él escriba, salvo con una plantilla aprobada.</p>' + (EMP ? '' : `<button type="button" class="claro" data-plchat="${c.id}" style="margin-top:8px">Enviar una plantilla</button>`)
     : `${compositor(c)}${notaPausa(c, h)}${notaEnvio()}`;
-  return `<section class="det" aria-label="Conversación"><header class="cab"><div><button type="button" class="texto volver" data-volver>Volver a los chats</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
+  return `<section class="det" aria-label="Conversación"><header class="cab"><div class="quien"><button type="button" class="texto volver flecha" data-volver aria-label="Volver a los chats">←</button><h2>${escapar(nombreDe(c))}</h2><span class="sub">${telBonito(c.telefono)} · ${estado}${ped ? ` <a href="#pedidos" data-irpedido="${ped.id}">${etiqueta(ped)}, ${pesos(ped.total)}</a>` : ''}</span></div>
     <div>${EMP ? '' : `<button type="button" class="texto" data-ignorar="${escapar(c.telefono)}" data-nombre="${escapar(c.nombre)}">No contestarle nunca</button> `}${c.solo_bot ? `<button type="button" class="claro" data-revisado="${c.id}">Ya lo revisé</button> ` : ''}${c.alerta && !h ? `<button type="button" class="texto" data-atendido="${c.id}">Ya está resuelto</button> ` : ''}<button type="button" class="claro" data-${h ? 'devolver' : 'tomar'}="${c.id}">${h ? 'Devolver al bot' : 'Pausar el bot'}</button></div></header>
     <div class="msgs" id="msgs">${ms || '<p class="sub">Sin mensajes.</p>'}</div><div class="escribe">${pie}</div></section>`;
 }
@@ -145,7 +145,7 @@ function verPedido() {
   const pasos = campos.map(([, t], i) => `<button type="button" class="${nivel > i ? 'hecho' : nivel === i ? 'sigue' : ''}" aria-pressed="${nivel > i}" data-paso="${i}" ${i > nivel || (!i && !puedePagos()) ? 'disabled' : ''}>${t}<small>${nivel > i ? (p[campos[i][0]] ? cuando(p[campos[i][0]]) : 'Listo') : nivel === i ? (!i && !puedePagos() ? 'Lo marca el dueño' : 'Pulsa para marcar') : 'Pendiente'}</small></button>`).join('');
   const buenos = p.pagos.filter((x) => x.estado !== 'rechazado'), falta = Number(p.total) - buenos.reduce((s, x) => s + Number(x.monto), 0);
   const e = { por_revisar: ['Por revisar', 'ocre'], confirmado: ['Sí llegó', 'verde'], rechazado: ['No llegó', 'rojo'] };
-  return `<section class="det" style="overflow-y:auto" aria-label="Detalle del pedido"><div class="hoja pila"><button type="button" class="texto volver" data-volver style="align-self:flex-start">Volver a los pedidos</button>
+  return `<section class="det" style="overflow-y:auto" aria-label="Detalle del pedido"><div class="hoja pila"><button type="button" class="texto volver" data-volver style="align-self:flex-start">← Volver a los pedidos</button>
     <header style="display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center"><div><h1>${escapar(nombreDe(cl))}</h1><p class="sub">${etiqueta(p)}, ${cuando(p.creado_en)} · ${telBonito(cl?.telefono)}</p></div><a href="#chats" data-irchat="${p.conversacion_id}">Abrir el chat</a></header>
     <div class="pasos" role="group" aria-label="Estado del pedido">${pasos}</div>
     <div class="partes"><div class="tarjeta"><table><thead><tr><th scope="col">Cant.</th><th scope="col">Producto</th><th scope="col" class="der">Valor</th></tr></thead><tbody>${(p.items || []).map((i) => `<tr><td><b>${escapar(i.cantidad)}</b></td><th scope="row">${escapar(i.nombre)}</th><td class="der">${pesos(i.precio * i.cantidad)}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><th scope="row">Total</th><td class="der">${pesos(p.total)}</td></tr></tfoot></table></div>
@@ -162,12 +162,22 @@ addEventListener('resize', () => { altoVisto = innerHeight; const m = $('#msgs')
 // La casilla muestra 3 renglones completos: si se escribe al final, siempre se ve el último.
 function bajarTexto() { const t = $('#texto'); t.scrollTop = t.selectionEnd === t.value.length ? t.scrollHeight : Math.round(t.scrollTop / 22) * 22; }
 let ultimo = '';
+// En el celular, abrir un chat o un pedido cuenta como un paso: el botón atrás devuelve a la lista sin salirse del panel.
+const angosta = matchMedia('(max-width:800px)');
+const enDetalle = () => !!history.state?.detalle;
+function anotarPaso(dentro) {
+  if (dentro && angosta.matches && !enDetalle()) history.pushState({ detalle: true }, '');
+  else if (!dentro && enDetalle()) history.replaceState(null, '');
+}
+const cerrarDetalle = () => { E.sec === 'chats' ? E.chat = null : E.pedido = null; pintar(); };
+addEventListener('popstate', () => { if (!enDetalle() && (E.sec === 'chats' ? E.chat : E.sec === 'pedidos' && E.pedido)) cerrarDetalle(); });
 function pintar(alFinal) {
   numeros();
   const dentro = E.sec === 'chats' ? E.chat : E.sec === 'pedidos' ? E.pedido : null;
   const html = E.sec === 'timbre' ? '<div class="hoja pila"><header><h1>Timbre</h1><p class="sub" style="margin-top:6px">Suena en este aparato cuando un cliente necesita que lo atienda una persona.</p></header><div class="tarjeta" id="zonaTimbre" style="padding:18px"></div></div>' : E.sec === 'pagos' ? verPagos() : E.sec === 'plantillas' ? verPlantillas() : E.sec === 'inicio' ? verInicio() : E.sec === 'clientes' ? verClientes() : E.sec === 'probar' ? verProbar() : E.sec === 'comenzar' ? verComenzar() : E.sec === 'citas' ? verCitas() : E.sec === 'carta' ? verCarta() : `<div class="dos ${dentro ? 'abierto' : ''}">${E.sec === 'chats' ? verChats() : verPedidos()}</div>`;
   document.body.classList.toggle('chat-abierto', E.sec === 'chats' && !!dentro);
   marcarMenu(E.sec);
+  anotarPaso(!!dentro);
   if (html === ultimo) return;
   ultimo = html;
   // Se conserva lo que el dueño está escribiendo y hasta dónde había bajado.
@@ -215,7 +225,8 @@ async function abrirChat(id) { E.chat = id; E.msgs = []; pintar(); try { await t
 const SECCIONES = ['inicio', 'chats', 'pagos', 'pedidos', 'clientes', 'plantillas', 'probar', 'comenzar', 'citas', 'carta'];
 const DEL_EMPLEADO = ['chats', 'pagos', 'pedidos', 'clientes', 'timbre'];
 const seccionDe = (s) => { const l = EMP ? DEL_EMPLEADO : SECCIONES; return l.includes(s) ? s : l[0]; };
-function irA(sec) { if (sec.startsWith('chat-')) { E.sec = 'chats'; history.replaceState(null, '', '#chats'); return abrirChat(sec.slice(5)); } E.sec = seccionDe(sec); entrar(); pintar(true); }
+function irA(sec) { if (sec.startsWith('chat-')) { E.sec = 'chats'; history.replaceState(null, '', '#chats'); return abrirChat(sec.slice(5)); } if (E.sec === 'chats' && sec !== 'chats') E.chat = null; // al volver a Chats sale la lista
+  E.sec = seccionDe(sec); entrar(); pintar(true); }
 function entrar() { if (E.sec === 'inicio') cargarPasos(); if (E.sec === 'clientes') cargarClientes(); if (E.sec === 'probar') cargarProbar(); if (E.sec === 'citas') refrescarCitas(); if (E.sec === 'carta') cargarCarta().then(() => pintar()); }
 // Un negocio nuevo empieza por contarnos qué vende.
 const esNuevo = () => !E.agente.prompt?.trim();
@@ -260,7 +271,7 @@ document.addEventListener('click', async (ev) => {
   else if (d.chat) abrirChat(d.chat);
   else if (d.irchat) abrirChat(d.irchat);
   else if (d.pedido || d.irpedido) { E.pedido = d.pedido || d.irpedido; if (d.pedido) pintar(true); }
-  else if ('volver' in d) { E.sec === 'chats' ? E.chat = null : E.pedido = null; pintar(); }
+  else if ('volver' in d) enDetalle() ? history.back() : cerrarDetalle();
   else if (d.tomar) hacer(b, async () => { cambio(await chatPoner(d.tomar, { estado: 'humano', pausa_hasta: null })); await atender(d.tomar); }, 'El bot no contesta este chat hasta que se lo devuelvas.');
   else if (d.revisado) hacer(b, async () => cambio(await chatPoner(d.revisado, { revisado_en: new Date().toISOString() })), 'Listo. Vuelve a salir si el cliente escribe y el bot le contesta.');
   else if (d.devolver) hacer(b, async () => { cambio(await chatPoner(d.devolver, { estado: 'bot', pausa_hasta: null })); await atender(d.devolver); }, 'El bot vuelve a responder este chat.');
