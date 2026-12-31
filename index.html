@@ -1,11 +1,183 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-CO">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="refresh" content="0; url=registro.html">
-<title>Asistente WA PagoVox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistente de WhatsApp con IA para negocios en Colombia | PagoVox</title>
+<meta name="description" content="Un asistente con inteligencia artificial que contesta el WhatsApp de tu negocio: da precios, cotiza, toma pedidos y agenda citas. Pruébalo gratis 8 días. Desde $80.000 al mes.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://asistente-wa-pagovox.onrender.com/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_CO">
+<meta property="og:url" content="https://asistente-wa-pagovox.onrender.com/">
+<meta property="og:title" content="Tu WhatsApp contesta solo, aunque estés ocupado">
+<meta property="og:description" content="Asistente con IA para negocios en Colombia: precios, cotizaciones, pedidos y citas por WhatsApp. Pruébalo gratis 8 días.">
+<meta property="og:image" content="https://asistente-wa-pagovox.onrender.com/portada-asistente.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121a3e">
+<link rel="icon" href="logo-192.png">
+<link rel="apple-touch-icon" href="logo-lleno-180.png">
+<script>
+// Quien ya tiene la sesión abierta sigue derecho a su panel, como antes. Con ?ver=1 se queda en esta página.
+try { if (!/[?&]ver=1/.test(location.search) && localStorage.getItem('sb-loolmnaqyvyxkfjlvvja-auth-token')) location.replace('registro.html'); } catch {}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Asistente WA PagoVox","alternateName":["Asistente WA","Asistente de WhatsApp PagoVox"],"applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS, Windows","inLanguage":"es-CO","url":"https://asistente-wa-pagovox.onrender.com/","image":"https://asistente-wa-pagovox.onrender.com/logo-512.png","description":"Asistente con inteligencia artificial que contesta el WhatsApp de un negocio: precios, cotizaciones, pedidos y citas.","offers":[{"@type":"Offer","name":"Básico","price":"80000","priceCurrency":"COP"},{"@type":"Offer","name":"Pro","price":"120000","priceCurrency":"COP"}]}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light;--tinta:#121a3e;--gris:#4f5672;--azul:#2140b8;--amarillo:#ffc629;--rojo:#e0294f;--celeste:#e3e8fc}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:#fff;color:var(--tinta);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0}
+h1{font-size:clamp(35px,5vw,56px);font-weight:800;line-height:1.04;letter-spacing:-.03em;text-wrap:balance}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:800;line-height:1.1;letter-spacing:-.025em;text-wrap:balance}
+h3{font-size:20px;font-weight:800;line-height:1.25}
+a{color:var(--azul)}img,video{display:block;max-width:100%}
+:focus-visible{outline:3px solid var(--rojo);outline-offset:3px}
+.banda{padding:clamp(44px,6vw,84px) max(5vw,18px)}.centro{max-width:1160px;margin:0 auto}
+.boton{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border-radius:12px;background:var(--azul);color:#fff;font-weight:700;text-decoration:none}
+.boton.borde{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.botones{display:flex;flex-wrap:wrap;gap:12px}
+/* Portada */
+.portada{background:var(--amarillo);padding-top:20px;padding-bottom:0}
+.arriba{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px}
+.marca{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:800;line-height:1.1}.marca img{width:48px;height:48px}.marca small{display:block;font-size:14px;font-weight:600}
+.arriba nav{display:flex;flex-wrap:wrap;gap:2px 20px}.arriba nav a{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700}
+.dos{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,5vw,72px);align-items:center}
+.portada .texto{padding:clamp(28px,5vw,64px) 0;display:grid;gap:22px}.portada .texto p{font-size:20px;line-height:1.45;max-width:33em}.portada .texto .chico{font-size:16px;font-weight:600}
+.celular{align-self:end;justify-self:center;width:min(100%,390px);margin-top:26px;border:10px solid var(--tinta);border-bottom:0;border-radius:40px 40px 0 0;background:#efe9df;overflow:hidden}
+.barra{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--tinta);color:#fff;font-weight:700;line-height:1.2}.barra i{width:36px;height:36px;border-radius:50%;background:var(--rojo);display:grid;place-items:center;font-style:normal;flex:none}.barra small{display:block;font-weight:500;font-size:13px;color:#cfd6f3}
+.chat{display:flex;flex-direction:column;gap:9px;padding:16px 13px 24px;font-size:15px;line-height:1.4}
+.chat p{max-width:86%;padding:9px 12px;border-radius:4px 14px 14px;background:#fff;white-space:pre-line}.chat .bot{align-self:flex-end;border-radius:14px 4px 14px 14px;background:#dfe7ff}
+.comprobante{display:flex;align-items:center;gap:10px}.comprobante svg{flex:none;width:34px;height:42px}
+.nota{padding:12px 0 18px;font-size:14px;font-weight:500}
+/* Qué hace */
+.hace{list-style:none;padding:0;margin-top:34px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 40px}
+.hace li{border-top:4px solid var(--tinta);padding-top:14px;display:grid;gap:6px;align-content:start}.hace p{color:var(--gris)}
+.noche{background:var(--tinta);color:#fff}.noche .sub{color:#d5dbf4;margin-top:14px;max-width:36em}
+.negocios{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px;padding:0;list-style:none}.negocios li{padding:10px 18px;border-radius:99px;background:#26326a;font-weight:600}
+/* Pasos y video */
+.pasos{padding:0;margin:26px 0 30px;list-style:none;counter-reset:p;display:grid;gap:18px}.pasos li{counter-increment:p;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px}.pasos li::before{content:counter(p);width:44px;height:44px;border-radius:12px;background:var(--amarillo);display:grid;place-items:center;font-weight:800;font-size:20px}.pasos p{color:var(--gris)}
+.video{justify-self:center;width:min(100%,330px)}.video video{width:100%;aspect-ratio:9/16;border-radius:22px;background:var(--tinta)}.video p{margin-top:10px;text-align:center;font-size:15px;color:var(--gris)}
+/* Planes */
+.planes{background:var(--celeste)}.tarjetas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:32px}
+.plan{padding:30px clamp(20px,3vw,36px);border-radius:22px;background:#fff;display:flex;flex-direction:column;gap:14px}.plan.pro{background:var(--azul);color:#fff}
+.plan .precio{font-size:clamp(38px,5vw,52px);font-weight:800;letter-spacing:-.03em;line-height:1}.plan .precio small{font-size:17px;font-weight:600;letter-spacing:0}
+.plan ul{padding-left:20px;display:grid;gap:7px;margin-bottom:10px}.plan .boton{margin-top:auto}.plan.pro .boton{background:var(--amarillo);color:var(--tinta)}
+.planes .chico{margin-top:18px;font-size:15px;max-width:52em}
+/* Preguntas */
+details{border-bottom:1px solid #ccd2e6}summary{padding:18px 0;font-size:19px;font-weight:700;cursor:pointer}details p{padding:0 0 20px;max-width:44em;color:var(--gris)}.lista{margin-top:20px}
+.cierre{color:#fff;text-align:center}.cierre .centro{display:grid;gap:18px;justify-items:center}.cierre p{font-size:19px}.cierre .boton{background:#fff;color:var(--tinta)}.cierre .botones{justify-content:center}.cierre .boton.borde{background:none;color:#fff}
+.cierre{background:#c21c40}
+footer{padding:30px max(5vw,18px);background:var(--tinta);color:#d5dbf4;font-size:15px}footer .centro{display:grid;gap:10px}footer nav{display:flex;flex-wrap:wrap;gap:4px 22px}footer a{color:#fff;display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:860px){.dos,.tarjetas{grid-template-columns:minmax(0,1fr)}.hace{grid-template-columns:repeat(2,minmax(0,1fr))}.portada .texto{padding-bottom:0}}
+@media(max-width:560px){.hace{grid-template-columns:minmax(0,1fr);gap:26px}.botones .boton{width:100%}.portada .texto p{font-size:18px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
 </head>
 <body>
-<p>Abriendo <a href="registro.html">registro</a>…</p>
+<header class="banda portada"><div class="centro">
+  <div class="arriba">
+    <div class="marca"><img src="logo-192.png" alt="" width="48" height="48"><span><small>Asistente WA</small>PagoVox</span></div>
+    <nav aria-label="Entrar"><a href="registro.html#entrar">Ya tengo cuenta</a><a href="registro.html#empleado">Soy empleado</a></nav>
+  </div>
+  <div class="dos">
+    <div class="texto">
+      <h1>Tu WhatsApp contesta solo, aunque estés ocupado</h1>
+      <p>Un asistente con inteligencia artificial para negocios en Colombia. Da precios, hace cotizaciones, toma pedidos y agenda citas por WhatsApp, con tu mismo número.</p>
+      <div class="botones"><a class="boton" href="registro.html">Probar gratis</a><a class="boton borde" href="https://wa.me/573214098818?text=Hola%2C%20quiero%20informaci%C3%B3n%20del%20Asistente%20WA">Preguntar por WhatsApp</a></div>
+      <p class="chico">8 días o 100 mensajes gratis, lo primero que se cumpla.</p>
+    </div>
+    <div>
+      <div class="celular" role="img" aria-label="Ejemplo de conversación: un cliente pide dos hamburguesas y una gaseosa, el asistente le da el total de 32.500 pesos y le confirma el pago.">
+        <div class="barra"><i>H</i><span>Hamburguesas El Parque<small>Responde el asistente</small></span></div>
+        <div class="chat">
+          <p>Buenas, me regala 2 hamburguesas sencillas y una gaseosa</p>
+          <p class="bot">¡Hola, Camila! 👋 Con gusto:
+2 hamburguesas sencillas: $28.000
+1 gaseosa: $4.500
+<b>Total: $32.500</b>
+¿Te la enviamos o la recoges?</p>
+          <p>La recojo. Ya pagué</p>
+          <p class="comprobante"><svg viewBox="0 0 34 42" aria-hidden="true"><path d="M2 1h30v40l-5-4-5 4-5-4-5 4-5-4-5 4z" fill="#e3e8fc" stroke="#2140b8" stroke-width="2"/><path d="M9 12h16M9 19h16M9 26h9" stroke="#2140b8" stroke-width="2.4"/></svg>Comprobante</p>
+          <p class="bot">✅ ¡Listo! Tu pago de $32.500 ya llegó.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></header>
+
+<main>
+<section class="banda"><div class="centro">
+  <h2>Lo que hace por tu negocio</h2>
+  <ul class="hace">
+    <li><h3>Contesta a cualquier hora</h3><p>También de noche, domingos y festivos. Le puedes decir tu horario y cuándo estás de vacaciones.</p></li>
+    <li><h3>Cotiza con tus precios</h3><p>Usa los productos que tú cargas. El total lo calcula el sistema, no la inteligencia artificial.</p></li>
+    <li><h3>Entiende audios y fotos</h3><p>El cliente puede mandar una nota de voz o la foto de su lista, y el asistente le responde.</p></li>
+    <li><h3>Agenda citas</h3><p>Agenda, cambia y cancela. Tú las ves en un calendario dentro del panel.</p></li>
+    <li><h3>Te avisa cuando te necesita</h3><p>Si el cliente pide hablar con una persona, te suena el aviso. Tomas el chat y contestas tú.</p></li>
+    <li><h3>Menú con enlace y QR</h3><p>Tus productos con foto y precio, para compartir o imprimir y pegar en el local.</p></li>
+  </ul>
+</div></section>
+
+<section class="banda noche"><div class="centro">
+  <h2>Sirve para el negocio que vende o atiende por WhatsApp</h2>
+  <p class="sub">Tú le enseñas tus productos, tus precios y cómo quieres que hable. Puedes empezar con una planilla de Excel.</p>
+  <ul class="negocios"><li>Tiendas y distribuidoras</li><li>Restaurantes y comidas rápidas</li><li>Peluquerías y barberías</li><li>Ropa y calzado</li><li>Droguerías</li><li>Ferreterías</li><li>Talleres</li><li>Consultorios</li></ul>
+</div></section>
+
+<section class="banda"><div class="centro dos">
+  <div>
+    <h2>Así empiezas</h2>
+    <ol class="pasos">
+      <li><div><h3>Crea tu cuenta</h3><p>Con tu correo o con Google.</p></div></li>
+      <li><div><h3>Carga tus productos y tus datos</h3><p>Precios, formas de pago, ubicación y horario.</p></div></li>
+      <li><div><h3>Háblale en la prueba</h3><p>Le escribes como si fueras un cliente y corriges lo que quieras.</p></div></li>
+      <li><div><h3>Conecta tu WhatsApp</h3><p>Sigues usando WhatsApp Business en tu celular con el mismo número.</p></div></li>
+    </ol>
+    <a class="boton" href="registro.html">Crear mi cuenta</a>
+  </div>
+  <div class="video"><video controls playsinline preload="none" poster="tutorial-conectar.jpg?v=1" src="tutorial-conectar.mp4?v=1"></video><p>Mira cómo se conecta el WhatsApp, paso a paso.</p></div>
+</div></section>
+
+<section class="banda planes" id="planes"><div class="centro">
+  <h2>Precios claros, por mes</h2>
+  <div class="tarjetas">
+    <article class="plan"><h3>Básico</h3><p class="precio">$80.000 <small>al mes</small></p><p>1.000 mensajes al mes.</p>
+      <ul><li>Respuestas, cotizaciones y pedidos</li><li>Agenda de citas</li><li>Menú con enlace y QR</li><li>Saludo con el nombre del cliente</li><li>Resumen de cada día</li></ul>
+      <a class="boton" href="registro.html">Probar gratis</a></article>
+    <article class="plan pro"><h3>Pro</h3><p class="precio">$120.000 <small>al mes</small></p><p>2.000 mensajes al mes. Todo lo del Básico y además:</p>
+      <ul><li>Confirma los comprobantes cuando la plata entra, con PagoVox</li><li>Le avisa al cliente: alistado, enviado o entregado</li><li>Varios empleados, cada uno con su código</li><li>Clientes que escribieron en la noche</li><li>Conexión con tu Claude o ChatGPT</li></ul>
+      <a class="boton" href="registro.html">Probar gratis</a></article>
+  </div>
+  <p class="chico">Meta, la empresa de WhatsApp, puede cobrarte aparte si pasas de 1.000 mensajes en el mes o si envías plantillas. Ese cobro va a tu tarjeta en Meta, no a nosotros.</p>
+</div></section>
+
+<section class="banda"><div class="centro">
+  <h2>Preguntas frecuentes</h2>
+  <div class="lista">
+    <details open><summary>¿Tengo que cambiar de número?</summary><p>No. Conectas el número que ya usas en WhatsApp Business y sigues escribiendo desde tu celular cuando quieras.</p></details>
+    <details><summary>¿Puedo contestar yo?</summary><p>Sí. Tomas el chat desde el panel o desde tu celular, y el asistente no se mete mientras tú atiendes.</p></details>
+    <details><summary>¿Y si no sabe la respuesta?</summary><p>Te avisa para que atiendas tú. Trabaja con la información que le das, así que entre más completa, mejor contesta. Como toda inteligencia artificial, se puede equivocar: por eso lo pruebas antes de conectarlo.</p></details>
+    <details><summary>¿Cómo confirma los pagos?</summary><p>Con PagoVox, nuestra aplicación que avisa en voz alta cuando te pagan. El asistente compara el comprobante con el pago que de verdad entró. Es del plan Pro y necesita PagoVox funcionando en tu negocio.</p></details>
+    <details><summary>¿Funciona en celular y computador?</summary><p>Sí. El panel se abre en el navegador y se puede instalar como una aplicación.</p></details>
+    <details><summary>¿Qué pasa cuando se acaba la prueba?</summary><p>El asistente deja de contestar hasta que actives un plan. No se borra nada de lo que cargaste.</p></details>
+  </div>
+</div></section>
+
+<section class="banda cierre"><div class="centro">
+  <h2>Pruébalo con tu propio negocio</h2><p>Primero le hablas tú. Lo conectas cuando te guste cómo contesta.</p>
+  <div class="botones"><a class="boton" href="registro.html">Probar gratis</a><a class="boton borde" href="https://wa.me/573214098818?text=Hola%2C%20quiero%20informaci%C3%B3n%20del%20Asistente%20WA">Preguntar por WhatsApp</a></div>
+</div></section>
+</main>
+
+<footer><div class="centro">
+  <nav aria-label="Enlaces"><a href="registro.html#entrar">Entrar a mi cuenta</a><a href="https://bot-pagovoz.onrender.com/tutorial">PagoVox: avisos de pago en voz alta</a><a href="https://guileless-dusk-ebdc6b.netlify.app/politica-privacidad.html">Política de privacidad</a></nav>
+  <p>Asistente WA PagoVox, San José del Guaviare, Colombia. WhatsApp 321 409 8818.</p>
+  <p>La conversación de la portada es un ejemplo. WhatsApp es una marca de Meta; este servicio es independiente.</p>
+</div></footer>
 </body>
 </html>

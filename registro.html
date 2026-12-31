@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
 <title>Asistente WA PagoVox - Registro</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#121a3e">
@@ -142,6 +143,7 @@
     if (location.hash === '#quitado') mostrar('Tu acceso ya no está activo. Pídele un código al dueño.', 'error');
     if (location.hash === '#cerrado') mostrar('El plan del negocio no incluye empleados en este momento. Avísale al dueño.', 'error');
   }
+  if (location.hash === '#entrar') document.getElementById('alternar').click();
   if (location.hash === '#olvide') document.getElementById('alternar').click(), document.getElementById('olvide').click();
 
   document.getElementById('formRegistro').addEventListener('submit', async (e) => {
