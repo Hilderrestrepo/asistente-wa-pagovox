@@ -15,10 +15,29 @@ async function cargarFunciones() {
 async function pintarFunciones() {
   const z = $('#zonaFunciones'); if (!z) return;
   if (!await cargarFunciones()) { z.innerHTML = '<p class="error">No se pudo cargar. Revisa tu internet.</p>'; return; }
-  const freno = await tarjetaFreno();
+  const freno = await tarjetaFreno(), reglas = prendida('botones') ? await cajaReglas() : '';
   z.innerHTML = freno + F.mias.map((f) => `<div class="funcion${f.incluida ? '' : ' cerrada'}"><div><h2>${escapar(f.nombre)}</h2><p class="sub">${escapar(f.detalle)}</p>${f.incluida ? '' : `<p class="candado">🔒 ${f.en_basico ? 'Disponible en el plan Básico' : f.en_pro ? 'Disponible en el plan Pro' : 'No está en tu plan'}. <a href="#plan">Ver mi plan</a></p>`}</div>
-    ${f.incluida ? `<label class="interruptor"><input type="checkbox" role="switch" data-funcion="${f.clave}" aria-label="${escapar(f.nombre)}"${f.prendida ? ' checked' : ''}><span>${f.prendida ? 'Prendida' : 'Apagada'}</span></label>` : ''}</div>`).join('');
+    ${f.incluida ? `<label class="interruptor"><input type="checkbox" role="switch" data-funcion="${f.clave}" aria-label="${escapar(f.nombre)}"${f.prendida ? ' checked' : ''}><span>${f.prendida ? 'Prendida' : 'Apagada'}</span></label>` : ''}</div>${f.clave === 'botones' ? reglas : ''}`).join('');
 }
+// Reglas para las opciones: solo se ven con «Botones y listas» prendido.
+async function cajaReglas() {
+  const { data, error } = await cliente.from('agentes').select('reglas_opciones').eq('id', agente.id).single();
+  if (error) { console.error(error); return ''; }
+  return `<form class="reglas-opciones" id="formReglas"><label for="reglasOpciones">Reglas para las opciones <small>(opcional)</small></label>
+    <p class="sub">Dile qué ofrecer primero, una regla por renglón. Por ejemplo: «Cotiza siempre la presentación de menos de 70 g» o «Si pide almuerzo, pregunta primero la proteína».</p>
+    <textarea id="reglasOpciones" maxlength="1500" rows="4">${escapar(data.reglas_opciones || '')}</textarea>
+    <button type="submit">Guardar reglas</button></form>`;
+}
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'formReglas') return;
+  e.preventDefault();
+  const b = e.target.querySelector('button'); b.disabled = true;
+  const { data, error } = await cliente.from('agentes').update({ reglas_opciones: $('#reglasOpciones').value.trim() }).eq('id', agente.id).select('id');
+  b.disabled = false;
+  if (error || !data?.length) { console.error(error); avisar('No se pudo guardar. Inténtalo otra vez.', true); }
+  else avisar('Reglas guardadas.');
+});
+
 // Frenos contra bots: va en los dos planes, así que no depende del reparto.
 async function tarjetaFreno() {
   const { data, error } = await cliente.from('agentes').select('freno_bots').eq('id', agente.id).single();
