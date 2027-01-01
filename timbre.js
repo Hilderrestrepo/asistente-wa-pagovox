@@ -9,20 +9,99 @@ function despertarAudio() {
   try { if (!T.ctx) { T.ctx = new (window.AudioContext || window.webkitAudioContext)(); T.ctx.onstatechange = () => { if (T.ctx.state === 'running' && T.reloj) dingDong(); pintarTimbre(); }; } if (T.ctx.state === 'suspended') T.ctx.resume(); } catch (_) { /* sin sonido */ }
 }
 ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, despertarAudio, { capture: true }));
-function dingDong() {
-  if (T.ctx?.state !== 'running') return;
-  [[0, 988], [0.32, 784], [0.9, 988], [1.22, 784]].forEach(([en, hz]) => {
-    const t = T.ctx.currentTime + en, o = T.ctx.createOscillator(), a = T.ctx.createOscillator(), g = T.ctx.createGain(), g2 = T.ctx.createGain();
-    o.frequency.value = hz; a.frequency.value = hz * 2; a.type = 'triangle'; g2.gain.value = 0.35;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.8, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
-    o.connect(g); a.connect(g2).connect(g); g.connect(T.ctx.destination); o.start(t); a.start(t); o.stop(t + 0.8); a.stop(t + 0.8);
-  });
+// Cada aparato escoge su sonido. Nota: [segundo, tono, cuánto dura, forma, fuerza]
+const campanazo = (en) => [[1, 0.9], [2.76, 0.4], [5.4, 0.2]].map(([k, f]) => [en, 660 * k, 1.3 / Math.sqrt(k), 'sine', f]);
+const SONIDOS = {
+  dindon: ['Din don', [[0, 988], [0.32, 784], [0.9, 988], [1.22, 784]].flatMap(([t, hz]) => [[t, hz, 0.75, 'sine', 0.85], [t, hz * 2, 0.75, 'triangle', 0.35]])],
+  campana: ['Campana', [...campanazo(0), ...campanazo(0.65), ...campanazo(1.3)]],
+  telefono: ['Teléfono', [0, 1].flatMap((r) => Array.from({ length: 14 }, (_, i) => [r + i * 0.055, i % 2 ? 1100 : 1400, 0.06, 'square', 0.45]))],
+  alarma: ['Alarma', Array.from({ length: 10 }, (_, i) => [i * 0.2, i % 2 ? 1320 : 880, 0.18, 'square', 0.5])],
+  melodia: ['Melodía', [523, 659, 784, 1047, 784, 1047, 1319].map((hz, i) => [i * 0.19, hz, i === 6 ? 0.6 : 0.24, 'triangle', 0.9])],
+};
+const MIO_MAX_SEG = 20;
+const elegido = () => { const k = leido('timbre_tono'); return k === 'mio' || SONIDOS[k] ? k : 'dindon'; };
+function salida() {
+  if (!T.salida) {
+    const c = T.ctx.createDynamicsCompressor(), g = T.ctx.createGain(); // sube el volumen sin que se distorsione
+    c.threshold.value = -12; c.ratio.value = 12; g.gain.value = 1.7; g.connect(c).connect(T.ctx.destination); T.salida = g;
+  }
+  return T.salida;
+}
+function callarSonido() { (T.voces || []).forEach((v) => { try { v.stop(); } catch (_) { /* ya paró */ } }); T.voces = []; }
+// Toca una vez el sonido escogido y dice cuántos segundos dura.
+function dingDong(cual) {
+  if (T.ctx?.state !== 'running') return 2;
+  callarSonido();
+  const k = typeof cual === 'string' ? cual : elegido(), ahora = T.ctx.currentTime;
   try { navigator.vibrate?.([250, 120, 250]); } catch (_) { /* no vibra */ }
+  if (k === 'mio' && T.mio) {
+    const o = T.ctx.createBufferSource(), g = T.ctx.createGain(), dura = Math.min(T.mio.duration, MIO_MAX_SEG);
+    o.buffer = T.mio; g.gain.value = T.mioFuerza; o.connect(g).connect(salida()); o.start(ahora); o.stop(ahora + dura); T.voces = [o];
+    return dura;
+  }
+  let fin = 0;
+  T.voces = (SONIDOS[k] || SONIDOS.dindon)[1].map(([en, hz, dura, forma, fuerza]) => {
+    const t = ahora + en, o = T.ctx.createOscillator(), g = T.ctx.createGain();
+    o.type = forma; o.frequency.value = hz;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(fuerza, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+    o.connect(g).connect(salida()); o.start(t); o.stop(t + dura + 0.02); fin = Math.max(fin, en + dura);
+    return o;
+  });
+  return fin;
 }
+// Mientras nadie atienda, se repite con una pausa muy corta.
 function sonar(si) {
-  if (si && !T.reloj) { dingDong(); T.reloj = setInterval(dingDong, 3500); }
-  if (!si && T.reloj) { clearInterval(T.reloj); T.reloj = null; }
+  if (si && !T.reloj) { const vuelta = () => { T.reloj = setTimeout(vuelta, (dingDong() + 0.5) * 1000); }; vuelta(); }
+  if (!si && T.reloj) { clearTimeout(T.reloj); T.reloj = null; callarSonido(); }
 }
+
+// ---------- Mi propio sonido (se guarda solo en este aparato) ----------
+const caja = (modo, hacer) => new Promise((listo, mal) => {
+  const a = indexedDB.open('asistente-sonido', 1);
+  a.onupgradeneeded = () => a.result.createObjectStore('a');
+  a.onerror = () => mal(a.error);
+  a.onsuccess = () => {
+    const tx = a.result.transaction('a', modo), p = hacer(tx.objectStore('a'));
+    tx.oncomplete = () => { a.result.close(); listo(p.result); };
+    tx.onerror = tx.onabort = () => { a.result.close(); mal(tx.error); };
+  };
+});
+async function cargarMio(datos) {
+  if (!T.ctx) despertarAudio();
+  const audio = await T.ctx.decodeAudioData(await datos.arrayBuffer());
+  let pico = 0;
+  for (const v of audio.getChannelData(0)) if (Math.abs(v) > pico) pico = Math.abs(v);
+  T.mio = audio; T.mioFuerza = Math.min(4, 0.9 / (pico || 1)); // los audios grabados bajito se suben
+}
+const traerMio = () => caja('readonly', (a) => a.get('mio')).catch(() => null);
+if (window.indexedDB && leido('timbre_mio')) document.addEventListener('pointerdown', () => traerMio().then((m) => m && cargarMio(m.datos)).catch((e) => console.error(e)), { once: true, capture: true });
+
+function pintarSonidos(texto = '', clase = '') {
+  const z = $('#zonaSonido'); if (!z) return;
+  const yo = elegido(), mio = leido('timbre_mio');
+  const fila = (k, nombre) => `<div class="fila-sonido"><label class="marca-disp"><input type="radio" name="tono" value="${k}"${k === yo ? ' checked' : ''}> ${escapar(nombre)}</label><button type="button" class="claro" data-oir="${k}">Probar</button></div>`;
+  z.innerHTML = `<h3>Sonido en este aparato</h3>${Object.entries(SONIDOS).map(([k, [n]]) => fila(k, n)).join('')}${mio ? fila('mio', 'Mi sonido: ' + mio) : ''}
+    <label class="subir-sonido">${mio ? 'Cambiar mi sonido' : 'Subir mi propio sonido o música'} <input type="file" id="archivoSonido" accept="audio/*"></label>
+    <p class="sub">Suena con el panel abierto (puede estar minimizado), al volumen que tenga el aparato. De tu música se oyen los primeros ${MIO_MAX_SEG} segundos. Con el panel cerrado suena el de las notificaciones.</p>
+    <div class="mensaje ${clase}" role="status">${texto}</div>`;
+}
+document.addEventListener('change', async (e) => {
+  if (e.target.name === 'tono') { guardar('timbre_tono', e.target.value); return pintarSonidos('Guardado.', 'ok'); }
+  if (e.target.id !== 'archivoSonido') return;
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 8e6) return pintarSonidos('Ese archivo pesa mucho. Máximo 8 MB.', 'error');
+  try {
+    despertarAudio(); await cargarMio(f); await caja('readwrite', (a) => a.put({ datos: f }, 'mio'));
+    guardar('timbre_mio', f.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'audio'); guardar('timbre_tono', 'mio');
+    pintarSonidos('Listo. Ese es tu timbre en este aparato.', 'ok');
+  } catch (x) { console.error(x); pintarSonidos('No pude abrir ese audio. Prueba con un MP3.', 'error'); }
+});
+document.addEventListener('click', async (e) => {
+  const k = e.target.closest('[data-oir]')?.dataset.oir; if (!k) return;
+  despertarAudio(); await T.ctx?.resume();
+  if (k === 'mio' && !T.mio) { const m = await traerMio(); if (m) await cargarMio(m.datos).catch((x) => console.error(x)); }
+  dingDong(k);
+});
 
 // ---------- Aviso en pantalla ----------
 const motivoDe = (m) => String(m).startsWith('error:') ? 'El bot no pudo responderle' : String(m).replace(/^Necesita a una persona: /, '');
@@ -139,8 +218,10 @@ function pintarAjusteTimbre() {
     no: '<p class="nota"><b>Este navegador no permite notificaciones</b></p><p>Abre el panel en Chrome. Mientras lo tengas abierto aquí, el timbre sí suena.</p>',
   }[T.estado];
   z.innerHTML = `${cuerpo}<div id="mensajeTimbre" class="mensaje" role="status"></div>
+    <div id="zonaSonido"></div>
     <details class="guia"><summary>¿Cuándo suena?</summary><ul><li>Un cliente pide hablar con una persona o tiene un reclamo.</li><li>El bot no sabe un dato que el cliente necesita.</li><li>Llega un pedido de tu tienda en línea, si lo tienes prendido.</li><li>Llega un comprobante repetido o el bot no pudo responder.</li></ul><p>Con el panel abierto suena hasta que toques <b>Ya lo atiendo</b>. Con el panel cerrado llega una notificación, y si nadie atiende se repite a los 2 y a los 5 minutos. Si contestas desde WhatsApp, deja de sonar.</p></details>
     <details class="guia"><summary>No me suena</summary><ul><li>Revisa que el celular no esté en silencio ni en «No molestar».</li><li>El sonido de la notificación se cambia en los ajustes del celular: Aplicaciones, Asistente WA (o Chrome), Notificaciones.</li><li>En Xiaomi, Redmi, Oppo y otros, quita el ahorro de batería para Chrome y Asistente WA.</li></ul></details>`;
+  if (T.estado !== 'iphone' && T.estado !== 'revisando') pintarSonidos();
 }
 document.addEventListener('change', async (e) => {
   if (e.target.id !== 'timbreHorario') return;
