@@ -15,9 +15,26 @@ async function cargarFunciones() {
 async function pintarFunciones() {
   const z = $('#zonaFunciones'); if (!z) return;
   if (!await cargarFunciones()) { z.innerHTML = '<p class="error">No se pudo cargar. Revisa tu internet.</p>'; return; }
-  z.innerHTML = F.mias.map((f) => `<div class="funcion${f.incluida ? '' : ' cerrada'}"><div><h2>${escapar(f.nombre)}</h2><p class="sub">${escapar(f.detalle)}</p>${f.incluida ? '' : `<p class="candado">🔒 ${f.en_basico ? 'Disponible en el plan Básico' : f.en_pro ? 'Disponible en el plan Pro' : 'No está en tu plan'}. <a href="#plan">Ver mi plan</a></p>`}</div>
+  const freno = await tarjetaFreno();
+  z.innerHTML = freno + F.mias.map((f) => `<div class="funcion${f.incluida ? '' : ' cerrada'}"><div><h2>${escapar(f.nombre)}</h2><p class="sub">${escapar(f.detalle)}</p>${f.incluida ? '' : `<p class="candado">🔒 ${f.en_basico ? 'Disponible en el plan Básico' : f.en_pro ? 'Disponible en el plan Pro' : 'No está en tu plan'}. <a href="#plan">Ver mi plan</a></p>`}</div>
     ${f.incluida ? `<label class="interruptor"><input type="checkbox" role="switch" data-funcion="${f.clave}" aria-label="${escapar(f.nombre)}"${f.prendida ? ' checked' : ''}><span>${f.prendida ? 'Prendida' : 'Apagada'}</span></label>` : ''}</div>`).join('');
 }
+// Frenos contra bots: va en los dos planes, así que no depende del reparto.
+async function tarjetaFreno() {
+  const { data, error } = await cliente.from('agentes').select('freno_bots').eq('id', agente.id).single();
+  if (error) { console.error(error); return ''; }
+  const si = data.freno_bots;
+  return `<div class="funcion"><div><h2>Frenos contra bots</h2><p class="sub">Si al otro lado contesta un sistema automático (otro bot, un menú o el mismo mensaje repetido), el tuyo deja de responder para no quedar en un bucle. Ese chat queda marcado «Parece un bot» y lo devuelves al bot con un toque.</p></div>
+    <label class="interruptor"><input type="checkbox" role="switch" id="frenoBots" aria-label="Frenos contra bots"${si ? ' checked' : ''}><span>${si ? 'Prendida' : 'Apagada'}</span></label></div>`;
+}
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'frenoBots') return;
+  const i = e.target, si = i.checked; i.disabled = true;
+  const { data, error } = await cliente.from('agentes').update({ freno_bots: si }).eq('id', agente.id).select('id');
+  if (error || !data?.length) { console.error(error); avisar('No se pudo guardar. Inténtalo otra vez.', true); }
+  else avisar(si ? 'Frenos prendidos.' : 'Frenos apagados.');
+  await pintarFunciones();
+});
 document.addEventListener('change', async (e) => {
   const k = e.target.dataset?.funcion; if (!k) return;
   const i = e.target, si = i.checked; i.disabled = true;
