@@ -15,7 +15,7 @@ async function cargarFunciones() {
 async function pintarFunciones() {
   const z = $('#zonaFunciones'); if (!z) return;
   if (!await cargarFunciones()) { z.innerHTML = '<p class="error">No se pudo cargar. Revisa tu internet.</p>'; return; }
-  const freno = await tarjetaFreno(), reglas = prendida('botones') ? await cajaReglas() : '';
+  const freno = await tarjetaFreno() + await tarjetaPermiso(), reglas = prendida('botones') ? await cajaReglas() : '';
   z.innerHTML = freno + F.mias.map((f) => `<div class="funcion${f.incluida ? '' : ' cerrada'}"><div><h2>${escapar(f.nombre)}</h2><p class="sub">${escapar(f.detalle)}</p>${f.incluida ? '' : `<p class="candado">🔒 ${f.en_basico ? 'Disponible en el plan Básico' : f.en_pro ? 'Disponible en el plan Pro' : 'No está en tu plan'}. <a href="#plan">Ver mi plan</a></p>`}</div>
     ${f.incluida ? `<label class="interruptor"><input type="checkbox" role="switch" data-funcion="${f.clave}" aria-label="${escapar(f.nombre)}"${f.prendida ? ' checked' : ''}><span>${f.prendida ? 'Prendida' : 'Apagada'}</span></label>` : ''}</div>${f.clave === 'botones' ? reglas : ''}`).join('');
 }
@@ -36,6 +36,35 @@ document.addEventListener('submit', async (e) => {
   b.disabled = false;
   if (error || !data?.length) { console.error(error); avisar('No se pudo guardar. Inténtalo otra vez.', true); }
   else avisar('Reglas guardadas.');
+});
+
+// Permiso para ofertas: va en los dos planes (en Pro la pregunta sale con botones).
+const PREGUNTA_PERMISO = '¿Quieres que te avisemos nuestras ofertas por este WhatsApp? Puedes cancelarlo cuando quieras.';
+async function tarjetaPermiso() {
+  const { data, error } = await cliente.from('agentes').select('pedir_permiso,texto_permiso').eq('id', agente.id).single();
+  if (error) { console.error(error); return ''; }
+  const si = data.pedir_permiso;
+  return `<div class="funcion"><div><h2>Pedir permiso para ofertas</h2><p class="sub">Cuando un cliente se despide dando las gracias, el bot le pregunta una sola vez si quiere recibir tus ofertas. Los que digan que sí salen sugeridos al enviar una plantilla.</p></div>
+    <label class="interruptor"><input type="checkbox" role="switch" id="pedirPermiso" aria-label="Pedir permiso para ofertas"${si ? ' checked' : ''}><span>${si ? 'Prendida' : 'Apagada'}</span></label></div>
+    ${si ? `<form id="formPermiso" class="reglas-opciones"><label for="textoPermiso">La pregunta</label><textarea id="textoPermiso" maxlength="300" rows="3">${escapar(data.texto_permiso || PREGUNTA_PERMISO)}</textarea><button type="submit">Guardar pregunta</button></form>` : ''}`;
+}
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'pedirPermiso') return;
+  const i = e.target, si = i.checked; i.disabled = true;
+  const { data, error } = await cliente.from('agentes').update({ pedir_permiso: si }).eq('id', agente.id).select('id');
+  if (error || !data?.length) { console.error(error); avisar('No se pudo guardar. Inténtalo otra vez.', true); }
+  else avisar(si ? 'El bot pedirá permiso.' : 'El bot ya no pedirá permiso.');
+  await pintarFunciones();
+});
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'formPermiso') return;
+  e.preventDefault();
+  const b = e.target.querySelector('button'); b.disabled = true;
+  const t = $('#textoPermiso').value.trim();
+  const { data, error } = await cliente.from('agentes').update({ texto_permiso: t === PREGUNTA_PERMISO ? '' : t }).eq('id', agente.id).select('id');
+  b.disabled = false;
+  if (error || !data?.length) { console.error(error); avisar('No se pudo guardar. Inténtalo otra vez.', true); }
+  else avisar('Pregunta guardada.');
 });
 
 // Frenos contra bots: va en los dos planes, así que no depende del reparto.
