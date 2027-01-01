@@ -71,7 +71,7 @@ a{color:var(--azul)}img,video{display:block;max-width:100%}
 .planes{background:var(--celeste)}.tarjetas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:32px}
 .plan{padding:30px clamp(20px,3vw,36px);border-radius:22px;background:#fff;display:flex;flex-direction:column;gap:14px}.plan.pro{background:var(--azul);color:#fff}
 .plan .precio{font-size:clamp(38px,5vw,52px);font-weight:800;letter-spacing:-.03em;line-height:1}.plan .precio small{font-size:17px;font-weight:600;letter-spacing:0}
-.plan ul{padding-left:20px;display:grid;gap:7px;margin-bottom:10px}.plan .boton{margin-top:auto}.plan.pro .boton{background:var(--amarillo);color:var(--tinta)}
+.plan ul{list-style:none;padding:0;display:grid;gap:7px}.plan ul li{padding-left:24px;position:relative;font-weight:700}.plan ul li::before{content:"✓";position:absolute;left:0}.todos{display:grid;gap:6px;margin-bottom:10px;padding-top:14px;border-top:1px solid rgba(128,128,128,.4);font-size:16px;line-height:1.35}.todos span{padding-left:24px;text-indent:-24px}.todos span::first-letter{font-weight:800}.plan .boton{margin-top:auto}.plan.pro .boton{background:var(--amarillo);color:var(--tinta)}
 .incluye{padding:16px 18px;border-radius:14px;background:var(--amarillo);color:var(--tinta)}.incluye b{font-size:18px}.incluye p{margin-top:4px;font-size:16px;line-height:1.4}
 .meta{margin-top:26px;padding-top:20px;border-top:4px solid var(--tinta);max-width:54em}.meta p{margin-top:8px}.meta .chico{font-size:15px;color:var(--gris)}
 .plan.especial{border:4px solid var(--rojo)}.plan.especial em{align-self:start;padding:5px 14px;border-radius:99px;background:#c21c40;color:#fff;font-style:normal;font-weight:700;font-size:15px}.plan .enlace{text-align:center;font-weight:700}
@@ -165,11 +165,13 @@ footer{padding:30px max(5vw,18px);background:var(--tinta);color:#d5dbf4;font-siz
   <h2>Precios claros, por mes</h2>
   <div class="tarjetas">
     <article class="plan"><h3>Básico</h3><p class="precio">$80.000 <small>COP al mes</small></p><p>1.000 mensajes al mes.</p>
-      <ul><li>Respuestas, cotizaciones y pedidos</li><li>Agenda de citas</li><li>Menú con enlace y QR</li><li>Saludo con el nombre del cliente</li><li>Resumen de cada día</li></ul>
+      <ul><li>Saludo con el nombre del cliente</li><li>Agenda de citas</li><li>Menú con enlace y QR</li><li>Resumen de cada día</li></ul>
+      <div data-todos></div>
       <a class="boton" href="registro.html">Probar gratis</a></article>
     <article class="plan pro"><h3>Pro</h3><p class="precio">$120.000 <small>COP al mes</small></p><p>2.000 mensajes al mes. Todo lo del Básico, más opciones y tu licencia de PagoVox.</p>
       <div class="incluye"><b>Incluye la licencia de PagoVox</b><p>Avisa en voz alta cada pago que te entra, en tu celular y tu computador. Sola vale $40.000 COP al mes.</p></div>
-      <ul><li>Confirma solo los comprobantes cuando la plata entra</li><li>Le avisa al cliente: alistado, enviado o entregado</li><li>Varios empleados, cada uno con su código</li><li>Cada mañana te muestra quiénes escribieron mientras estabas cerrado, para que los atiendas</li><li>Conexión con tu Claude o ChatGPT</li></ul>
+      <ul><li>Todo lo del Básico: saludo con nombre, citas, menú con QR y resumen diario</li><li>Botones y listas para que el cliente escoja sin escribir</li><li>Confirma solo los comprobantes cuando la plata entra</li><li>Le avisa al cliente: alistado, enviado o entregado</li><li>Varios empleados, cada uno con su código</li><li>Cada mañana te muestra quiénes escribieron mientras estabas cerrado, para que los atiendas</li><li>Conexión con tu Claude o ChatGPT</li></ul>
+      <div data-todos></div>
       <a class="boton" href="registro.html">Probar gratis</a></article>
   </div>
   <div class="meta"><h3>¿Meta cobra algo aparte?</h3>
@@ -201,7 +203,9 @@ footer{padding:30px max(5vw,18px);background:var(--tinta);color:#d5dbf4;font-siz
   <p>Asistente WA PagoVox, San José del Guaviare, Colombia. WhatsApp 321 409 8818.</p>
   <p>La conversación de la portada es un ejemplo. Las fotos son de Pexels y no muestran a nuestros clientes. WhatsApp es una marca de Meta; este servicio es independiente.</p>
 </div></footer>
+<script src="incluye.js"></script>
 <script>
+for (const z of document.querySelectorAll('[data-todos]')) z.outerHTML = listaTodos();
 // Los pesos de Meta salen del dólar oficial guardado hoy. Si no responde, quedan los escritos arriba con su fecha.
 {
   const poner = (id, t) => { document.getElementById(id).textContent = t; }, num = (n, d) => n.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -219,7 +223,8 @@ footer{padding:30px max(5vw,18px);background:var(--tinta);color:#d5dbf4;font-siz
     t.className = 'plan especial'; pon('em', 'Especial para ti'); pon('h3', p.nombre);
     const precio = pon('p', `$${num(p.precio, 0)} `, 'precio'); pon('small', 'COP al mes', '', precio);
     pon('p', `${num(p.mensajes, 0)} mensajes al mes, unas ${num(Math.round(p.mensajes / 5), 0)} conversaciones. Para empezar.`);
-    const l = pon('ul', ''); for (const x of ['Respuestas, cotizaciones y pedidos', 'Todos tus productos, con fotos', 'Contesta de noche y festivos', 'Saludo con el nombre del cliente', 'Pasas a otro plan cuando quieras']) pon('li', x, '', l);
+    const l = pon('ul', ''); for (const x of ['Saludo con el nombre del cliente', 'Agenda de citas', 'Pasas a otro plan cuando quieras']) pon('li', x, '', l);
+    t.insertAdjacentHTML('beforeend', listaTodos());
     const b = pon('a', 'Quiero este plan', 'boton'); b.href = 'https://wa.me/573214098818?text=' + encodeURIComponent(`Hola, quiero el plan ${p.nombre} de $${num(p.precio, 0)} del Asistente WA`);
     const g = pon('a', 'Probar gratis primero', 'enlace'); g.href = 'registro.html';
     caja.classList.add('tres'); caja.prepend(t);

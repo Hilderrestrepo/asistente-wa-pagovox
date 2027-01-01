@@ -222,3 +222,5 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;mar
 #dlgInstalar .botones{position:sticky;bottom:-22px;margin-bottom:-22px;padding:10px 0 20px;background:#fff}
 .va-lista{max-height:38vh;overflow:auto;margin-top:8px;border:1px solid var(--linea);border-radius:12px;padding:4px 12px}.va-fila{display:flex;align-items:center;gap:12px;padding:8px 0;margin:0;cursor:pointer}.va-fila input{width:22px;height:22px;flex:none;margin:0}.va-fila span{display:flex;flex-direction:column;min-width:0}.va-fila small{font-weight:400;color:#5b6280}
 .reparto tr.movida>*{background:#fff3b8}.lo-trae{display:grid;gap:3px;margin-top:4px}.lo-trae b{margin-top:6px;font-size:1em}.lo-trae .solo{font-weight:700;color:#1d3594}
+
+.todos{display:grid;gap:4px;margin-top:10px;line-height:1.35}.todos span{padding-left:1.4em;text-indent:-1.4em}.planes-todos{margin-bottom:12px}

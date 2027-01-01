@@ -52,11 +52,12 @@ function loQueTrae(p, planes) {
 function pintarPlanes() {
   const { planes, deuda } = PLANES;
   const tarjeta = (p) => p.mensajes > GRATIS_META && !U.tarjeta ? `<small class="ocre">Para pasar de ${enMiles(GRATIS_META)} mensajes debes poner tu tarjeta en Meta.</small>` : '';
-  dialogoBot(`<h2>¿Qué plan quieres pagar?</h2>${deuda ? `<p class="sub">A cualquiera se le suman ${pesos(deuda)} de paquetes.</p>` : ''}
+  dialogoBot(`<h2>¿Qué plan quieres pagar?</h2><p class="sub">Arriba, lo propio de cada plan. Más abajo, lo que traen todos.</p>${deuda ? `<p class="sub">A cualquiera se le suman ${pesos(deuda)} de paquetes.</p>` : ''}
     <div class="planes-pago">${planes.map((p) => `<button type="button" class="claro" data-escogerplan="${escapar(p.clave)}"${p.permitido ? '' : ' disabled'}>
       <b>${escapar(p.nombre)}${p.actual ? ' <em>el tuyo</em>' : ''}</b><span>${pesos(p.precio + (p.extras?.total || 0))} al mes, ${enMiles(p.mensajes)} mensajes</span>
       ${p.extras?.total ? `<small>Incluye tus adicionales: ${p.extras.lista.map((x) => `${escapar(x.nombre)} ${pesos(x.precio)}`).join(', ')}</small>` : ''}${p.convierte ? `<small class="ocre">Lo que te queda pasa a ${p.convierte.dias} días de ${escapar(p.nombre)}. Si pagas hoy, vas hasta el ${fechaDe(p.convierte.hasta)}.</small>` : ''}
       ${p.clave === 'pro' ? `<small class="verde"><b>Incluye tu licencia de PagoVox por 30 días.</b> Sola vale ${pesos(PAGOVOX_SOLO)}.</small>` : ''}${loQueTrae(p, planes)}${tarjeta(p)}${p.permitido ? '' : '<small>Disponible cuando se venza tu plan.</small>'}</button>`).join('')}</div>
+    <div class="planes-todos">${listaTodos()}</div>
     <div class="botones">${cerrarCobro}</div>`);
 }
 async function abrirCobro() {

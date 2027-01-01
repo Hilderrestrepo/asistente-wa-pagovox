@@ -73,7 +73,7 @@ async function pintarReparto(cambio) {
   // Lo marcado sube y lo que no tiene ninguna marca queda abajo (como un orden alfabético: primero Inicio, luego Básico, luego Pro).
   const marcas = (f) => f.inicio * 4 + f.basico * 2 + f.pro * 1;
   const orden = [...data].sort((a, b) => marcas(b) - marcas(a)); // con las mismas marcas queda el orden de siempre
-  z.innerHTML = `<table class="reparto"><thead><tr><th scope="col">Función</th><th scope="col">Inicio<small>Oculto</small></th><th scope="col">Básico</th><th scope="col">Pro</th></tr></thead><tbody>${orden.map((f) => `<tr${cambio?.p_clave === f.clave ? ' class="movida"' : ''}><th scope="row">${escapar(f.nombre)}${f.lista ? '' : '<small>Sin construir: el cliente no la ve</small>'}</th>${casilla(f, 'inicio')}${casilla(f, 'basico')}${casilla(f, 'pro')}</tr>`).join('')}</tbody></table>`;
+  z.innerHTML = `<table class="reparto"><thead><tr><th scope="col">Función</th><th scope="col">Inicio<small>Oculto</small></th><th scope="col">Básico</th><th scope="col">Pro</th></tr></thead><tbody>${orden.map((f) => `<tr${cambio?.p_clave === f.clave ? ' class="movida"' : ''}><th scope="row">${escapar(f.nombre)}${f.lista ? '' : '<small>Sin construir: el cliente no la ve</small>'}</th>${casilla(f, 'inicio')}${casilla(f, 'basico')}${casilla(f, 'pro')}</tr>`).join('')}</tbody></table>${listaTodos('En todos los planes, sin interruptor')}`;
 }
 document.addEventListener('change', (e) => {
   const k = e.target.dataset?.reparto; if (!k) return;
