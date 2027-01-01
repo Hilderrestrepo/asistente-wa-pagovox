@@ -18,3 +18,18 @@ const TODOS_PLANES = [
 ];
 // Son frases fijas de arriba, sin nada escrito por usuarios.
 const listaTodos = (titulo = 'En todos los planes') => `<div class="todos"><b>${titulo}:</b>${TODOS_PLANES.map((t) => `<span>✓ ${t}</span>`).join('')}</div>`;
+// Cómo se le cuenta al público cada función con interruptor. Una función nueva sin frase sale con su nombre.
+const FRASES = {
+  saludo: 'Saludo con el nombre del cliente', citas: 'Agenda de citas', menu: 'Menú con enlace y QR', resumen: 'Resumen de cada día',
+  botones: 'Botones y listas para que el cliente escoja sin escribir', pagovox: 'Confirma solo los comprobantes cuando la plata entra',
+  avisos: 'Le avisa al cliente: alistado, enviado o entregado', empleados: 'Varios empleados, cada uno con su código',
+  manana: 'Cada mañana te muestra quiénes escribieron mientras estabas cerrado, para que los atiendas', conector: 'Conexión con tu Claude o ChatGPT',
+};
+const frase = (f) => FRASES[f.clave] || f.nombre;
+// En Pro, lo que ya trae el Básico va resumido en una sola línea.
+function frasesDe(planes, plan) {
+  const l = planes[plan] || [], basico = planes.basico || [], tiene = new Set(l.map((f) => f.clave));
+  if (plan !== 'pro' || !basico.length || !basico.every((f) => tiene.has(f.clave))) return l.map(frase);
+  const ya = new Set(basico.map((f) => f.clave));
+  return [`Todo lo del Básico: ${basico.map((f) => f.nombre.charAt(0).toLowerCase() + f.nombre.slice(1)).join(', ')}`, ...l.filter((f) => !ya.has(f.clave)).map(frase)];
+}

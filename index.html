@@ -165,12 +165,12 @@ footer{padding:30px max(5vw,18px);background:var(--tinta);color:#d5dbf4;font-siz
   <h2>Precios claros, por mes</h2>
   <div class="tarjetas">
     <article class="plan"><h3>Básico</h3><p class="precio">$80.000 <small>COP al mes</small></p><p>1.000 mensajes al mes.</p>
-      <ul><li>Saludo con el nombre del cliente</li><li>Agenda de citas</li><li>Menú con enlace y QR</li><li>Resumen de cada día</li></ul>
+      <ul data-plan="basico"><li>Saludo con el nombre del cliente</li><li>Agenda de citas</li><li>Menú con enlace y QR</li><li>Resumen de cada día</li></ul>
       <div data-todos></div>
       <a class="boton" href="registro.html">Probar gratis</a></article>
     <article class="plan pro"><h3>Pro</h3><p class="precio">$120.000 <small>COP al mes</small></p><p>2.000 mensajes al mes. Todo lo del Básico, más opciones y tu licencia de PagoVox.</p>
       <div class="incluye"><b>Incluye la licencia de PagoVox</b><p>Avisa en voz alta cada pago que te entra, en tu celular y tu computador. Sola vale $40.000 COP al mes.</p></div>
-      <ul><li>Todo lo del Básico: saludo con nombre, citas, menú con QR y resumen diario</li><li>Botones y listas para que el cliente escoja sin escribir</li><li>Confirma solo los comprobantes cuando la plata entra</li><li>Le avisa al cliente: alistado, enviado o entregado</li><li>Varios empleados, cada uno con su código</li><li>Cada mañana te muestra quiénes escribieron mientras estabas cerrado, para que los atiendas</li><li>Conexión con tu Claude o ChatGPT</li></ul>
+      <ul data-plan="pro"><li>Todo lo del Básico: saludo con nombre, citas, menú con QR y resumen diario</li><li>Botones y listas para que el cliente escoja sin escribir</li><li>Confirma solo los comprobantes cuando la plata entra</li><li>Le avisa al cliente: alistado, enviado o entregado</li><li>Varios empleados, cada uno con su código</li><li>Cada mañana te muestra quiénes escribieron mientras estabas cerrado, para que los atiendas</li><li>Conexión con tu Claude o ChatGPT</li></ul>
       <div data-todos></div>
       <a class="boton" href="registro.html">Probar gratis</a></article>
   </div>
@@ -215,6 +215,13 @@ for (const z of document.querySelectorAll('[data-todos]')) z.outerHTML = listaTo
     poner('cadaUno', `$${num(uno, uno < 10 ? 1 : 0)} COP`); poner('porMil', `$${num(Math.round(uno * 10) * 100, 0)} COP`); poner('cadaAviso', `$${num(p.meta_utilidad_usd * p.dolar, 1)} COP`); poner('cadaPromo', `$${num(promo, 0)} COP`);
     poner('dolarDia', new Date(`${f.slice(0, 4)}-${f.slice(4, 6)}-${f.slice(6)}T12:00:00Z`).toLocaleDateString('es-CO', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })); poner('dolarValor', '$' + num(p.dolar, 2));
   }).catch(() => {});
+  // Lo propio de cada plan sale de la tabla «Qué trae cada plan». Si no responde, queda lo escrito arriba.
+  fetch('https://loolmnaqyvyxkfjlvvja.supabase.co/rest/v1/rpc/planes_publicos', { method: 'POST', headers: { apikey: 'sb_publishable_UJkSzsk35-JqHWZgQzUaRQ_jXtI17lD', 'content-type': 'application/json' }, body: '{}' }).then((r) => r.ok ? r.json() : null).then((planes) => {
+    for (const ul of document.querySelectorAll('ul[data-plan]')) {
+      if (!planes?.[ul.dataset.plan]) continue;
+      ul.replaceChildren(...frasesDe(planes, ul.dataset.plan).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+    }
+  }).catch(() => {});
   // Plan por enlace especial: sus datos no están en esta página, los da el servidor solo con el código correcto.
   const codigo = new URLSearchParams(location.search).get('p');
   if (codigo) fetch('https://loolmnaqyvyxkfjlvvja.supabase.co/rest/v1/rpc/plan_por_enlace', { method: 'POST', headers: { apikey: 'sb_publishable_UJkSzsk35-JqHWZgQzUaRQ_jXtI17lD', 'content-type': 'application/json' }, body: JSON.stringify({ p_codigo: codigo }) }).then((r) => r.ok ? r.json() : null).then((p) => {
@@ -223,7 +230,7 @@ for (const z of document.querySelectorAll('[data-todos]')) z.outerHTML = listaTo
     t.className = 'plan especial'; pon('em', 'Especial para ti'); pon('h3', p.nombre);
     const precio = pon('p', `$${num(p.precio, 0)} `, 'precio'); pon('small', 'COP al mes', '', precio);
     pon('p', `${num(p.mensajes, 0)} mensajes al mes, unas ${num(Math.round(p.mensajes / 5), 0)} conversaciones. Para empezar.`);
-    const l = pon('ul', ''); for (const x of ['Saludo con el nombre del cliente', 'Agenda de citas', 'Pasas a otro plan cuando quieras']) pon('li', x, '', l);
+    const l = pon('ul', ''); for (const x of [...(p.funciones || []).map(frase), 'Pasas a otro plan cuando quieras']) pon('li', x, '', l);
     t.insertAdjacentHTML('beforeend', listaTodos());
     const b = pon('a', 'Quiero este plan', 'boton'); b.href = 'https://wa.me/573214098818?text=' + encodeURIComponent(`Hola, quiero el plan ${p.nombre} de $${num(p.precio, 0)} del Asistente WA`);
     const g = pon('a', 'Probar gratis primero', 'enlace'); g.href = 'registro.html';
