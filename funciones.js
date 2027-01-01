@@ -44,7 +44,7 @@ async function tarjetaPermiso() {
   const { data, error } = await cliente.from('agentes').select('pedir_permiso,texto_permiso').eq('id', agente.id).single();
   if (error) { console.error(error); return ''; }
   const si = data.pedir_permiso;
-  return `<div class="funcion"><div><h2>Pedir permiso para ofertas</h2><p class="sub">Cuando un cliente se despide dando las gracias, el bot le pregunta una sola vez si quiere recibir tus ofertas. Los que digan que sí salen sugeridos al enviar una plantilla.</p></div>
+  return `<div class="funcion"><div><h2>Pedir permiso para ofertas</h2><p class="sub">Cuando un cliente se despide dando las gracias, el bot le pregunta una sola vez si quiere recibir tus ofertas. Los que digan que sí salen sugeridos al enviar una plantilla.</p><p class="sub" style="margin-top:8px">💡 <b>Recomendado si vas a enviar plantillas.</b> Meta exige tener permiso antes de escribirle a un cliente. Si envías sin permiso y te bloquean o te reportan, puede bajar la calidad de tu número, pausar tus plantillas o limitar tus envíos. Si las faltas se repiten, puede desactivar tu cuenta. Si un cliente ya te dio permiso en persona, también vale.</p></div>
     <label class="interruptor"><input type="checkbox" role="switch" id="pedirPermiso" aria-label="Pedir permiso para ofertas"${si ? ' checked' : ''}><span>${si ? 'Prendida' : 'Apagada'}</span></label></div>
     ${si ? `<form id="formPermiso" class="reglas-opciones"><label for="textoPermiso">La pregunta</label><textarea id="textoPermiso" maxlength="300" rows="3">${escapar(data.texto_permiso || PREGUNTA_PERMISO)}</textarea><button type="submit">Guardar pregunta</button></form>` : ''}`;
 }
