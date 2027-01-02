@@ -74,7 +74,7 @@ function bloqueRevision() {
 
 const ESTADO_PEDIDO = { abierta: 'Sin confirmar', confirmada: 'Confirmado' };
 
-function tarjetaCuenta(c) {
+function tarjetaCuentaMesa(c) {
   const pedidos = M.pedidos.filter((p) => p.cuenta_id === c.id);
   const total = pedidos.filter((p) => p.estado === 'confirmada').reduce((t, p) => t + Number(p.total), 0);
   const filas = pedidos.map((p) => `
@@ -172,7 +172,7 @@ function verMesas() {
     ${M.llamados.map((l) => `<div class="linea"><span>Mesa ${l.mesas?.numero ?? '?'} · ${cuando(l.creado_en)}</span><button type="button" class="claro" data-atender="${l.id}">Atendido</button></div>`).join('')}
   </div>` : '';
   const libres = Math.max(M.mesas - new Set(M.cuentas.map((c) => c.mesa_id)).size, 0);
-  const cuentas = M.cuentas.map(tarjetaCuenta).join('');
+  const cuentas = M.cuentas.map(tarjetaCuentaMesa).join('');
   return `<div class="hoja pila"><header><h1>Mesas</h1><p class="sub" style="margin-top:6px">${M.cuentas.length} cuenta(s) abierta(s) · ${libres} mesa(s) libre(s)</p></header>
     ${interruptor}${bloqueUbicacion()}${llamados}${cuentas || '<p class="vacio"><b>No hay cuentas abiertas</b>Cuando un grupo escanee el QR de su mesa, aparece aquí.</p>'}</div>`;
 }

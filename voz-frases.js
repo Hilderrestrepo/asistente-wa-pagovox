@@ -1,5 +1,5 @@
 // «Mis frases en audio»: el negocio las escribe, las oye y las aprueba. Se graban una vez y se reenvían sin gastar.
-let FRASES = null, FRASE_NUEVA = false, FRASE_OCUPADA = false;
+let FRASES_VOZ = null, FRASE_NUEVA = false, FRASE_OCUPADA = false;
 const BORRADOR_FRASE = {}; // lo que se está escribiendo, para no perderlo al repintar
 const sonidoFrase = new Audio();
 const minFrase = (seg) => (Number(seg) / 60).toLocaleString('es-CO', { maximumFractionDigits: 1 });
@@ -7,7 +7,7 @@ const minFrase = (seg) => (Number(seg) / 60).toLocaleString('es-CO', { maximumFr
 async function cargarFrases(cambio = null) {
   const { data, error } = await cliente.rpc('mis_frases', { p_cambio: cambio });
   if (error) throw error;
-  FRASES = data; pintarFrases(); return data;
+  FRASES_VOZ = data; pintarFrases(); return data;
 }
 async function empezarFrases() {
   try {
@@ -36,11 +36,11 @@ function tarjetaFrase(f) {
 }
 function pintarFrases() {
   const z = document.getElementById('zonaFrases'); if (!z) return;
-  if (!FRASES) { z.innerHTML = '<p class="sub">Esta función todavía no está activa en tu negocio.</p>'; return; }
-  const l = FRASES.frases, quedan = Math.max(0, FRASES.minutos * 60 - FRASES.usados);
+  if (!FRASES_VOZ) { z.innerHTML = '<p class="sub">Esta función todavía no está activa en tu negocio.</p>'; return; }
+  const l = FRASES_VOZ.frases, quedan = Math.max(0, FRASES_VOZ.minutos * 60 - FRASES_VOZ.usados);
   const todas = FRASE_NUEVA ? [...l, { id: 'nueva', tema: '', texto: '', escrito: '' }] : l;
   z.innerHTML = `<p><b>Haz rendir tus minutos.</b> Graba tus preguntas más frecuentes (ubicación, horarios, domicilios). Cada frase gasta minutos <b>solo al grabarla</b>; después el bot la envía las veces que sea sin descontar nada.</p>
-    <p class="sub">Te quedan ${minFrase(quedan)} de ${FRASES.minutos} minutos este mes. Tus frases se han enviado ${enMiles(FRASES.envios)} veces y te ahorraron ${minFrase(FRASES.ahorrados)} minutos.</p>
+    <p class="sub">Te quedan ${minFrase(quedan)} de ${FRASES_VOZ.minutos} minutos este mes. Tus frases se han enviado ${enMiles(FRASES_VOZ.envios)} veces y te ahorraron ${minFrase(FRASES_VOZ.ahorrados)} minutos.</p>
     <p class="sub">1. Escribe o corrige. 2. Toca <b>Oír</b>. 3. Si te gusta, toca <b>Aprobar</b>. Los datos de cuentas para pagar van solo escritos.</p>
     <div class="botones">${l.length < 10 ? '<button type="button" data-frasesugerir>Llenar con mi información</button><button type="button" class="claro" data-frasenueva>Agregar una frase</button>' : ''}</div>
     <p class="mensaje" id="mensajeFrases" role="status"></p>${todas.map(tarjetaFrase).join('')}`;
