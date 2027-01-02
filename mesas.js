@@ -9,14 +9,15 @@ async function cargarMesas() {
     cliente.from('cotizaciones').select('id,numero,estado,items,total,cuenta_id,creado_en').eq('canal', 'mesa').in('estado', ['abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
     cliente.from('llamados_mesa').select('id,creado_en,mesas(numero)').is('atendido_en', null).order('creado_en'),
     cliente.from('mesas').select('id', { count: 'exact', head: true }).eq('activa', true),
-    cliente.from('agentes').select('latitud,longitud,radio_mesa').eq('id', E.agente.id).limit(1),
+    cliente.from('agentes').select('latitud,longitud,radio_mesa,mesas_activas').eq('id', E.agente.id).limit(1),
     cliente.from('zonas_domicilio').select('id,nombre,tipo,precio,activa,forma,centro_latitud,centro_longitud,radio_metros,poligono').order('nombre'),
     cliente.from('cotizaciones').select('id,numero,estado,items,total,subtotal,domicilio,direccion,indicaciones,telefono,zona_id,revision_motivo,latitud,longitud,tipo_entrega,creado_en').eq('canal', 'domicilio').in('estado', ['revision', 'abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
   ]);
   for (const r of [c, p, l, m, a, z, d]) if (r.error) throw r.error;
-  M.local = a.data?.[0] || null;
+  M.local = a.data?.[0] || null; M.mesasActivas = M.local?.mesas_activas === true;
   M.cuentas = c.data || []; M.pedidos = p.data || []; M.llamados = l.data || []; M.mesas = m.count || 0;
   M.zonas = z.data || []; M.domicilios = d.data || [];
+  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = !M.mesasActivas || EMP;
 }
 
 // Domicilio: zonas con precio (círculo) y pedidos que el servidor dejó en revisión.
@@ -153,7 +154,18 @@ async function iniciarMapaZonas() {
   dibujarMZ();
 }
 
+// Interruptor del dueño: usar mesas con QR (restaurante). Apagado, no aparece nada de mesas a los clientes.
+function bloqueInterruptorMesas() {
+  return `<div class="tarjeta" style="padding:14px;margin-bottom:12px">
+    <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer">
+      <span><b>Usar mesas con QR (restaurante)</b><br><span class="sub">${M.mesasActivas ? 'Prendido. Los clientes pueden pedir desde el QR de su mesa.' : 'Apagado. Si no eres restaurante, déjalo así: no aparece a tus clientes.'}</span></span>
+      <input type="checkbox" data-mesas-switch ${M.mesasActivas ? 'checked' : ''} style="width:22px;height:22px">
+    </label></div>`;
+}
+
 function verMesas() {
+  const interruptor = bloqueInterruptorMesas();
+  if (!M.mesasActivas) return `<div class="hoja pila"><header><h1>Mesas</h1></header>${interruptor}</div>`;
   const llamados = M.llamados.length ? `<div class="tarjeta" style="padding:14px;margin-bottom:12px;border:2px solid #b42318">
     <h2 style="margin:0 0 6px">Llaman al mesero</h2>
     ${M.llamados.map((l) => `<div class="linea"><span>Mesa ${l.mesas?.numero ?? '?'} · ${cuando(l.creado_en)}</span><button type="button" class="claro" data-atender="${l.id}">Atendido</button></div>`).join('')}
@@ -161,10 +173,21 @@ function verMesas() {
   const libres = Math.max(M.mesas - new Set(M.cuentas.map((c) => c.mesa_id)).size, 0);
   const cuentas = M.cuentas.map(tarjetaCuenta).join('');
   return `<div class="hoja pila"><header><h1>Mesas</h1><p class="sub" style="margin-top:6px">${M.cuentas.length} cuenta(s) abierta(s) · ${libres} mesa(s) libre(s)</p></header>
-    ${bloqueUbicacion()}${llamados}${cuentas || '<p class="vacio"><b>No hay cuentas abiertas</b>Cuando un grupo escanee el QR de su mesa, aparece aquí.</p>'}
+    ${interruptor}${bloqueUbicacion()}${llamados}${cuentas || '<p class="vacio"><b>No hay cuentas abiertas</b>Cuando un grupo escanee el QR de su mesa, aparece aquí.</p>'}</div>`;
+}
+
+// Domicilio: zonas con precio y pedidos en revisión. No depende del interruptor de mesas.
+function verDomicilio() {
+  setTimeout(() => { if (E.sec === 'domicilio') iniciarMapaZonas(); }, 0);
+  return `<div class="hoja pila"><header><h1>Domicilio</h1><p class="sub" style="margin-top:6px">Zonas con su precio y los pedidos que hay que revisar.</p></header>
     ${bloqueRevision()}${bloqueZonas()}</div>`;
-  // El mapa se monta después de que la pantalla ya tiene el div.
-  setTimeout(() => { if (E.sec === 'mesas') iniciarMapaZonas(); }, 0);
+}
+
+// Prende o apaga el restaurante desde el panel.
+async function pintarNavMesas() {
+  if (EMP) return;
+  const r = await cliente.from('agentes').select('mesas_activas').eq('id', E.agente.id).limit(1);
+  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = !r.data?.[0]?.mesas_activas;
 }
 
 // Acciones de la sección. Una sola vez, al cargar el archivo.
@@ -179,6 +202,15 @@ async function guardarUbicacion(radio) {
 }
 
 document.addEventListener('change', async (ev) => {
+  if (ev.target.matches('input[data-mesas-switch]')) {
+    try {
+      const r = await cliente.from('agentes').update({ mesas_activas: ev.target.checked }).eq('id', E.agente.id).select('id');
+      if (r.error) throw r.error;
+      avisar(ev.target.checked ? 'Mesas prendidas.' : 'Mesas apagadas. Los clientes ya no pueden pedir desde el QR de mesa.');
+      await cargarMesas(); pintar();
+    } catch (e) { ev.target.checked = !ev.target.checked; avisar('No se pudo cambiar: ' + (e.message || e), true); }
+    return;
+  }
   if (!ev.target.matches('select[data-radio-mesa]')) return;
   try {
     const r = await cliente.from('agentes').update({ radio_mesa: Number(ev.target.value) }).eq('id', E.agente.id).select('id');
