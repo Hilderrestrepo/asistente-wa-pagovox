@@ -13,7 +13,8 @@ async function cargarMesas() {
     cliente.from('zonas_domicilio').select('id,nombre,tipo,precio,activa,forma,centro_latitud,centro_longitud,radio_metros,poligono').order('nombre'),
     cliente.from('cotizaciones').select('id,numero,estado,items,total,subtotal,domicilio,direccion,indicaciones,telefono,zona_id,revision_motivo,latitud,longitud,tipo_entrega,creado_en').eq('canal', 'domicilio').in('estado', ['revision', 'abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
   ]);
-  for (const r of [c, p, l, m, a, z, d]) if (r.error) throw r.error;
+  // El interruptor (agentes.mesas_activas) no bloquea Domicilio: si falla esa consulta, mesas quedan apagadas.
+  for (const r of [c, p, l, m, z, d]) if (r.error) throw r.error;
   M.local = a.data?.[0] || null; M.mesasActivas = M.local?.mesas_activas === true;
   M.cuentas = c.data || []; M.pedidos = p.data || []; M.llamados = l.data || []; M.mesas = m.count || 0;
   M.zonas = z.data || []; M.domicilios = d.data || [];
