@@ -3,12 +3,13 @@
 const M = { cuentas: [], pedidos: [], llamados: [], mesas: 0, local: null };
 
 async function cargarMesas() {
+  if (prendida('menu')) await cargarCarta(); // para los QR de las mesas
   const hace = new Date(Date.now() - 864e5).toISOString();
   const [c, p, l, m, a, z, d] = await Promise.all([
     cliente.from('cuentas').select('id,codigo,abierta_en,mesa_id,mesas(numero)').eq('estado', 'abierta').order('abierta_en'),
     cliente.from('cotizaciones').select('id,numero,estado,items,total,cuenta_id,creado_en').eq('canal', 'mesa').in('estado', ['abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
     cliente.from('llamados_mesa').select('id,creado_en,mesas(numero)').is('atendido_en', null).order('creado_en'),
-    cliente.from('mesas').select('id', { count: 'exact', head: true }).eq('activa', true),
+    cliente.from('mesas').select('id,numero').eq('activa', true).order('numero'),
     cliente.from('agentes').select('latitud,longitud,radio_mesa').eq('id', E.agente.id).limit(1),
     cliente.from('zonas_domicilio').select('id,nombre,tipo,precio,activa,forma,centro_latitud,centro_longitud,radio_metros,poligono').order('nombre'),
     cliente.from('cotizaciones').select('id,numero,estado,items,total,domicilio,direccion,indicaciones,telefono,zona_id,revision_motivo,latitud,longitud,tipo_entrega,creado_en').eq('canal', 'domicilio').in('estado', ['revision', 'abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
@@ -17,6 +18,7 @@ async function cargarMesas() {
   for (const r of [c, p, l, m, z, d]) if (r.error) throw r.error;
   M.local = a.data?.[0] || null; M.mesasActivas = prendida('mesas');
   M.cuentas = c.data || []; M.pedidos = p.data || []; M.llamados = l.data || []; M.mesas = m.count || 0;
+  M.listaMesas = m.data || []; M.mesas = M.listaMesas.length;
   M.zonas = z.data || []; M.domicilios = d.data || [];
   const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = !!EMP || !incluida('mesas');
 }
@@ -87,6 +89,42 @@ function tarjetaCuentaMesa(c) {
     ${EMP ? '' : `<button type="button" class="claro" data-cobrar="${c.id}" style="margin-top:10px;width:100%">Cobrar mesa</button>`}
   </article>`;
 }
+
+// Mesas del negocio: el dueño agrega mesas y ve el QR de cada una para pegarlo.
+function bloqueMesas() {
+  if (EMP) return '';
+  const listos = CARTA && M.listaMesas?.length;
+  const aviso = !CARTA ? '<p class="sub">Para generar los QR, primero prende «Menú con enlace y QR» en Funciones.</p>' : '';
+  const qrs = listos ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px">${M.listaMesas.map((m) => `<div style="text-align:center;border:1px solid #d7dbe6;border-radius:12px;padding:10px"><b>Mesa ${m.numero}</b><img alt="QR de la mesa ${m.numero}" src="${imagenQr(enlaceCarta() + '&m=' + m.numero)}" style="width:100%;max-width:150px;display:block;margin:6px auto"><button type="button" class="claro" data-mesa-quitar="${m.id}">Quitar</button></div>`).join('')}</div><button type="button" class="claro" data-mesas-imprimir style="margin-top:12px">Imprimir los QR</button>` : '';
+  return `<div class="tarjeta" style="padding:14px;margin-bottom:12px"><h2 style="margin:0 0 6px">Mesas del negocio</h2>${aviso}
+    <form data-mesa-nueva style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0"><input type="number" min="1" name="numero" placeholder="Número de mesa" required style="max-width:180px"><button type="submit" class="claro">Agregar mesa</button></form>
+    <p class="mensaje" data-mensaje-mesa></p>${qrs}</div>`;
+}
+function imprimirQr() {
+  const w = window.open('', '_blank');
+  if (!w) return avisar('Permite las ventanas emergentes para imprimir.', true);
+  const piezas = M.listaMesas.map((m) => `<div class="qr"><img src="${imagenQr(enlaceCarta() + '&m=' + m.numero)}" style="width:260px"><p>Mesa ${m.numero}</p></div>`).join('');
+  w.document.write(`<!doctype html><html><head><title>QR de mesas</title><style>body{font-family:Arial,sans-serif;display:flex;flex-wrap:wrap;gap:24px;padding:20px}.qr{text-align:center;page-break-inside:avoid;width:280px}p{font-size:22px;font-weight:bold;margin:6px 0}</style></head><body>${piezas}<script>window.onload=function(){window.print();};</script></body></html>`);
+  w.document.close();
+}
+document.addEventListener('submit', async (e) => {
+  if (!e.target.matches('form[data-mesa-nueva]')) return;
+  e.preventDefault();
+  const n = Number(e.target.numero.value), msg = document.querySelector('[data-mensaje-mesa]');
+  if (!Number.isInteger(n) || n < 1) { msg.textContent = 'Escribe un número de mesa mayor que 0.'; return; }
+  const r = await cliente.from('mesas').insert({ agente_id: E.agente.id, numero: n }).select('id');
+  if (r.error) { msg.textContent = r.error.code === '23505' ? 'Ya existe la mesa ' + n + '.' : 'No se pudo agregar la mesa.'; return; }
+  avisar('Mesa ' + n + ' agregada.'); await cargarMesas(); pintar();
+});
+document.addEventListener('click', async (e) => {
+  const q = e.target.closest('[data-mesa-quitar]');
+  if (q) {
+    const r = await cliente.from('mesas').update({ activa: false }).eq('id', q.dataset.mesaQuitar).select('id');
+    if (r.error || !r.data?.length) return avisar('No se pudo quitar la mesa.', true);
+    avisar('Mesa quitada.'); await cargarMesas(); pintar(); return;
+  }
+  if (e.target.closest('[data-mesas-imprimir]')) imprimirQr();
+});
 
 // Ubicación del local: la pone el dueño desde aquí. El celular del cliente nunca se guarda.
 function bloqueUbicacion() {
@@ -168,7 +206,7 @@ function bloqueInterruptorMesas() {
 function verMesas() {
   const interruptor = bloqueInterruptorMesas();
   if (!incluida('mesas')) return `<div class="hoja pila"><header><h1>Mesas</h1></header><div class="tarjeta"><p class="sub">Esta función no está incluida en tu plan. Si la quieres, escríbele a PagoVox.</p></div></div>`;
-  if (!M.mesasActivas) return `<div class="hoja pila"><header><h1>Mesas</h1></header>${interruptor}</div>`;
+  if (!M.mesasActivas) return `<div class="hoja pila"><header><h1>Mesas</h1></header>${interruptor}${bloqueMesas()}</div>`;
   const llamados = M.llamados.length ? `<div class="tarjeta" style="padding:14px;margin-bottom:12px;border:2px solid #b42318">
     <h2 style="margin:0 0 6px">Llaman al mesero</h2>
     ${M.llamados.map((l) => `<div class="linea"><span>Mesa ${l.mesas?.numero ?? '?'} · ${cuando(l.creado_en)}</span><button type="button" class="claro" data-atender="${l.id}">Atendido</button></div>`).join('')}
@@ -176,7 +214,7 @@ function verMesas() {
   const libres = Math.max(M.mesas - new Set(M.cuentas.map((c) => c.mesa_id)).size, 0);
   const cuentas = M.cuentas.map(tarjetaCuentaMesa).join('');
   return `<div class="hoja pila"><header><h1>Mesas</h1><p class="sub" style="margin-top:6px">${M.cuentas.length} cuenta(s) abierta(s) · ${libres} mesa(s) libre(s)</p></header>
-    ${interruptor}${bloqueUbicacion()}${llamados}${cuentas || '<p class="vacio"><b>No hay cuentas abiertas</b>Cuando un grupo escanee el QR de su mesa, aparece aquí.</p>'}</div>`;
+    ${interruptor}${bloqueMesas()}${bloqueUbicacion()}${llamados}${cuentas || '<p class="vacio"><b>No hay cuentas abiertas</b>Cuando un grupo escanee el QR de su mesa, aparece aquí.</p>'}</div>`;
 }
 
 // Domicilio: zonas con precio y pedidos en revisión. No depende del interruptor de mesas.
