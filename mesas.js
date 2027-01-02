@@ -10,7 +10,7 @@ async function cargarMesas() {
     cliente.from('llamados_mesa').select('id,creado_en,mesas(numero)').is('atendido_en', null).order('creado_en'),
     cliente.from('mesas').select('id', { count: 'exact', head: true }).eq('activa', true),
     cliente.from('agentes').select('latitud,longitud,radio_mesa').eq('id', E.agente.id).limit(1),
-    cliente.from('zonas_domicilio').select('id,nombre,tipo,precio,activa,forma,centro_latitud,centro_longitud,radio_metros').order('nombre'),
+    cliente.from('zonas_domicilio').select('id,nombre,tipo,precio,activa,forma,centro_latitud,centro_longitud,radio_metros,poligono').order('nombre'),
     cliente.from('cotizaciones').select('id,numero,estado,items,total,subtotal,domicilio,direccion,indicaciones,telefono,zona_id,revision_motivo,latitud,longitud,tipo_entrega,creado_en').eq('canal', 'domicilio').in('estado', ['revision', 'abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
   ]);
   for (const r of [c, p, l, m, a, z, d]) if (r.error) throw r.error;
@@ -33,8 +33,14 @@ function bloqueZonas() {
       <input data-zona-nombre placeholder="Nombre (ej. San José)" maxlength="60">
       <select data-zona-tipo><option value="barrio">Barrio</option><option value="vereda">Vereda</option></select>
       <input data-zona-precio type="number" min="0" step="100" placeholder="Precio del domicilio en pesos">
-      <input data-zona-lat type="number" step="0.00001" placeholder="Centro: latitud">
-      <input data-zona-lng type="number" step="0.00001" placeholder="Centro: longitud">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <label class="sub"><input type="radio" name="modo-zona" value="circulo" checked> Círculo (toca el mapa para el centro)</label>
+        <label class="sub"><input type="radio" name="modo-zona" value="poligono"> Polígono (toca el mapa para cada punto)</label>
+      </div>
+      <div id="mapaZonas" style="height:320px;border-radius:12px;overflow:hidden;background:#eee"></div>
+      <p class="sub" style="margin:0">Círculo: el centro y el radio. Polígono: mínimo 3 puntos. <button type="button" class="texto" data-zona-limpiar>Borrar el dibujo</button></p>
+      <input data-zona-lat type="number" step="0.00001" placeholder="Centro: latitud (o toca el mapa)">
+      <input data-zona-lng type="number" step="0.00001" placeholder="Centro: longitud (o toca el mapa)">
       <input data-zona-radio type="number" min="50" step="50" placeholder="Radio en metros (ej. 1500)">
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button type="button" class="texto" data-zona-centro>Usar mi ubicación como centro</button>
@@ -96,6 +102,57 @@ function bloqueUbicacion() {
   </div>`;
 }
 
+// Mapa de zonas: Leaflet desde jsDelivr (aprobado). Se carga una sola vez.
+let LEAFLET_LISTO = null;
+function cargarLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (!LEAFLET_LISTO) LEAFLET_LISTO = new Promise((ok, no) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+    js.onload = ok; js.onerror = () => no(new Error('No se pudo cargar el mapa. Revisa la conexión.')); document.head.appendChild(js);
+  });
+  return LEAFLET_LISTO;
+}
+
+const MZ = { map: null, puntos: [], centro: null, capas: [], modo: 'circulo' };
+
+function dibujarMZ() {
+  MZ.capas.forEach((c) => c.remove()); MZ.capas = [];
+  const radio = Number(document.querySelector('input[data-zona-radio]')?.value || 0);
+  if (MZ.modo === 'circulo' && MZ.centro) {
+    MZ.capas.push(L.marker(MZ.centro).addTo(MZ.map));
+    if (radio >= 50) MZ.capas.push(L.circle(MZ.centro, { radius: radio, color: '#1d4ed8' }).addTo(MZ.map));
+  }
+  if (MZ.modo === 'poligono' && MZ.puntos.length) {
+    MZ.puntos.forEach((pt) => MZ.capas.push(L.circleMarker(pt, { radius: 5, color: '#1d4ed8' }).addTo(MZ.map)));
+    if (MZ.puntos.length >= 2) MZ.capas.push(L.polyline(MZ.puntos, { color: '#1d4ed8' }).addTo(MZ.map));
+  }
+}
+
+async function iniciarMapaZonas() {
+  const el = document.getElementById('mapaZonas');
+  if (!el || EMP) return;
+  try { await cargarLeaflet(); } catch (e) { el.textContent = e.message; return; }
+  if (MZ.map) { MZ.map.remove(); MZ.map = null; }
+  const c = M.local && M.local.latitud != null ? [M.local.latitud, M.local.longitud] : [4.711, -74.072];
+  MZ.map = L.map(el).setView(c, 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(MZ.map);
+  // Zonas existentes en gris
+  M.zonas.forEach((z) => {
+    if (z.forma === 'poligono' && Array.isArray(z.poligono)) L.polygon(z.poligono, { color: '#6b7280', weight: 1, fillOpacity: 0.1 }).bindTooltip(z.nombre).addTo(MZ.map);
+    if (z.forma !== 'poligono' && z.centro_latitud != null) L.circle([z.centro_latitud, z.centro_longitud], { radius: z.radio_metros, color: '#6b7280', weight: 1, fillOpacity: 0.1 }).bindTooltip(z.nombre).addTo(MZ.map);
+  });
+  MZ.map.on('click', (ev) => {
+    const pt = [Number(ev.latlng.lat.toFixed(5)), Number(ev.latlng.lng.toFixed(5))];
+    if (MZ.modo === 'circulo') { MZ.centro = pt; document.querySelector('input[data-zona-lat]').value = pt[0]; document.querySelector('input[data-zona-lng]').value = pt[1]; }
+    else MZ.puntos.push(pt);
+    dibujarMZ();
+  });
+  document.querySelector('input[data-zona-radio]')?.addEventListener('input', dibujarMZ);
+  document.querySelectorAll('input[name="modo-zona"]').forEach((r) => r.addEventListener('change', (ev) => { MZ.modo = ev.target.value; dibujarMZ(); }));
+  dibujarMZ();
+}
+
 function verMesas() {
   const llamados = M.llamados.length ? `<div class="tarjeta" style="padding:14px;margin-bottom:12px;border:2px solid #b42318">
     <h2 style="margin:0 0 6px">Llaman al mesero</h2>
@@ -106,6 +163,8 @@ function verMesas() {
   return `<div class="hoja pila"><header><h1>Mesas</h1><p class="sub" style="margin-top:6px">${M.cuentas.length} cuenta(s) abierta(s) · ${libres} mesa(s) libre(s)</p></header>
     ${bloqueUbicacion()}${llamados}${cuentas || '<p class="vacio"><b>No hay cuentas abiertas</b>Cuando un grupo escanee el QR de su mesa, aparece aquí.</p>'}
     ${bloqueRevision()}${bloqueZonas()}</div>`;
+  // El mapa se monta después de que la pantalla ya tiene el div.
+  setTimeout(() => { if (E.sec === 'mesas') iniciarMapaZonas(); }, 0);
 }
 
 // Acciones de la sección. Una sola vez, al cargar el archivo.
@@ -135,8 +194,14 @@ async function guardarZona(zonaNueva) {
   if (r.error) throw r.error;
 }
 
+// Centro de un polígono: promedio de sus puntos (solo para mostrarlo y para la base).
+function centroDe(puntos) {
+  const n = puntos.length;
+  return [puntos.reduce((t, p) => t + p[0], 0) / n, puntos.reduce((t, p) => t + p[1], 0) / n];
+}
+
 document.addEventListener('click', async (ev) => {
-  const z = ev.target.closest('button[data-zona-nueva],button[data-zona-centro],button[data-zona-activar],button[data-revision-aceptar],button[data-revision-descartar]');
+  const z = ev.target.closest('button[data-zona-nueva],button[data-zona-centro],button[data-zona-limpiar],button[data-zona-activar],button[data-revision-aceptar],button[data-revision-descartar]');
   if (z) {
     const d = z.dataset;
     try {
@@ -146,22 +211,34 @@ document.addEventListener('click', async (ev) => {
           : no(new Error('Este navegador no da la ubicación.')));
         document.querySelector('input[data-zona-lat]').value = pos.coords.latitude.toFixed(5);
         document.querySelector('input[data-zona-lng]').value = pos.coords.longitude.toFixed(5);
+        MZ.centro = [Number(pos.coords.latitude.toFixed(5)), Number(pos.coords.longitude.toFixed(5))]; dibujarMZ();
         avisar('Centro puesto con tu ubicación (precisión ' + Math.round(pos.coords.accuracy) + ' m).');
         return;
       }
       if ('zonaNueva' in d) {
         const nombre = document.querySelector('input[data-zona-nombre]').value.trim();
         const precio = Number(document.querySelector('input[data-zona-precio]').value);
-        const lat = Number(document.querySelector('input[data-zona-lat]').value);
-        const lng = Number(document.querySelector('input[data-zona-lng]').value);
-        const radio = Number(document.querySelector('input[data-zona-radio]').value);
         const tipo = document.querySelector('select[data-zona-tipo]').value;
         if (nombre.length < 2) throw new Error('Escribe el nombre de la zona.');
         if (!(precio >= 0)) throw new Error('Escribe el precio del domicilio.');
-        if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && lat !== 0)) throw new Error('Escribe el centro de la zona (latitud y longitud).');
-        if (!(radio >= 50)) throw new Error('El radio debe ser de al menos 50 metros.');
-        await guardarZona({ nombre, tipo, precio, forma: 'circulo', centro_latitud: lat, centro_longitud: lng, radio_metros: radio, activa: true });
+        if (MZ.modo === 'poligono') {
+          if (MZ.puntos.length < 3) throw new Error('El polígono necesita al menos 3 puntos en el mapa.');
+          const [clat, clng] = centroDe(MZ.puntos);
+          await guardarZona({ nombre, tipo, precio, forma: 'poligono', poligono: MZ.puntos, centro_latitud: clat, centro_longitud: clng, radio_metros: null, activa: true });
+        } else {
+          const lat = Number(document.querySelector('input[data-zona-lat]').value);
+          const lng = Number(document.querySelector('input[data-zona-lng]').value);
+          const radio = Number(document.querySelector('input[data-zona-radio]').value);
+          if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && lat !== 0)) throw new Error('Toca el mapa para poner el centro, o escribe latitud y longitud.');
+          if (!(radio >= 50)) throw new Error('El radio debe ser de al menos 50 metros.');
+          await guardarZona({ nombre, tipo, precio, forma: 'circulo', centro_latitud: lat, centro_longitud: lng, radio_metros: radio, activa: true });
+        }
+        MZ.puntos = []; MZ.centro = null;
         avisar('Zona guardada.');
+      } else if ('zonaLimpiar' in d) {
+        MZ.puntos = []; MZ.centro = null; dibujarMZ();
+        document.querySelector('input[data-zona-lat]').value = ''; document.querySelector('input[data-zona-lng]').value = '';
+        return;
       } else if ('zonaActivar' in d) {
         const r = await cliente.from('zonas_domicilio').update({ activa: d.activa !== 'true' }).eq('id', d.zonaActivar).select('id');
         if (r.error) throw r.error;
