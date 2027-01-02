@@ -1,6 +1,7 @@
 // Funciones del plan: el cliente las prende o apaga, el administrador las reparte por planes. También los avisos del pedido y el resumen diario.
 const F = { mias: null, todas: null };
 const prendida = (k) => !!F.mias?.some((f) => f.clave === k && f.incluida && f.prendida);
+const incluida = (k) => !!F.mias?.some((f) => f.clave === k && f.incluida);
 
 // El menú solo muestra Citas y «Menú y QR» a quien las tiene prendidas.
 function menuCitas() { for (const [sec, k] of [['citas', 'citas'], ['carta', 'menu']]) { const a = $(`[data-sec=${sec}]`); if (a) a.hidden = !prendida(k); } }
