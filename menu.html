@@ -47,6 +47,10 @@
   const codigo = params.get('c') || '';
   const mesa = Number(params.get('m'));
   const modoMesa = Number.isInteger(mesa) && mesa > 0;
+  // Domicilio: el enlace trae un token personal (t=...) que manda el bot. Solo sirve para ese cliente por 24 horas.
+  const token = params.get('t') || '';
+  const modoDomicilio = token.length === 64 && /^[0-9a-f]+$/.test(token);
+  let zonas = [], ubDom = null; // ubDom: ubicación que compartió el cliente (solo para domicilio)
   const llano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const pesos = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
   const clave = 'cuenta:' + codigo + ':' + mesa;
@@ -74,7 +78,7 @@
       n.textContent = nombreCompleto(nombre, presentacion);
       b.textContent = Number(precio) > 0 ? pesos(precio) : 'Pregunta el precio';
       v.append(b); d.append(n, v); li.append(img, d);
-      if (modoMesa && Number(precio) > 0) li.append(controles(id, nombre, presentacion, precio));
+      if ((modoMesa || modoDomicilio) && Number(precio) > 0) li.append(controles(id, nombre, presentacion, precio));
       ul.append(li);
     }
     if (!lista.childElementCount) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = productos.length ? 'No encontramos ese producto.' : 'Todavía no hay productos.'; lista.append(p); }
@@ -99,7 +103,7 @@
   const total = () => [...carrito.values()].reduce((t, x) => t + x.cantidad * x.precio, 0);
   const cuenta = () => carrito.size ? [...carrito.values()].reduce((t, x) => t + x.cantidad, 0) : 0;
   function actualizarBarra() {
-    if (!modoMesa) return;
+    if (!modoMesa && !modoDomicilio) return;
     z('barra').hidden = !cuenta();
     z('barra-txt').textContent = cuenta() + ' en el pedido · ' + pesos(total());
   }
@@ -122,6 +126,11 @@
     producto_no_disponible: 'Uno de los productos ya no está disponible. Revisa tu pedido.',
     demasiados_pedidos_pendientes: 'Ya hay varios pedidos sin confirmar en esta cuenta. Espera o avísale al mesero.',
     cantidad_invalida: 'Revisa las cantidades del pedido.',
+    enlace_invalido: 'Este enlace de domicilio venció o ya no sirve. Escribe "domicilio" al WhatsApp del negocio para recibir uno nuevo.',
+    zona_invalida: 'Elige una zona de entrega de la lista.',
+    direccion_invalida: 'Escribe la dirección completa, con calle o carrera y número.',
+    indicaciones_muy_largas: 'Las indicaciones son muy largas. Acórtalas un poco.',
+    pedido_invalido: 'No pudimos leer el pedido. Vuelve a armarlo.',
   };
   const textoDeError = (e) => MENSAJES[e] || 'No pudimos completar esto. Intenta de nuevo o avísale al mesero.';
 
@@ -223,7 +232,81 @@
     }
   }
 
+  // ---- Domicilio ----
+  // La ubicación es opcional: si el cliente la comparte, el servidor puede elegir la zona sola.
+  async function ubicacionOpcional() {
+    try { const u = await ubicacion(); return u.precision <= 100 ? u : null; } catch (e) { return null; }
+  }
+
+  // Formulario del pedido de domicilio. "prev" guarda lo que ya escribió el cliente si se vuelve a dibujar.
+  function formularioDomicilio(error, prev) {
+    const v = prev || {};
+    const recoger = v.tipo === 'recoger';
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', 'Zona de entrega');
+    sel.append(new Option(ubDom ? 'Según mi ubicación' : 'Elige tu zona', ''));
+    for (const zn of zonas) sel.append(new Option(zn.nombre + ' · ' + pesos(zn.precio), zn.id));
+    if (v.zona != null) sel.value = v.zona;
+    const dir = el('input'); dir.type = 'text'; dir.maxLength = 300; dir.placeholder = 'Dirección (calle, número, barrio)'; dir.setAttribute('aria-label', 'Dirección'); dir.value = v.dir || '';
+    const ind = el('input'); ind.type = 'text'; ind.maxLength = 300; ind.placeholder = 'Indicaciones (casa azul, timbre 2)'; ind.setAttribute('aria-label', 'Indicaciones'); ind.value = v.ind || '';
+    const entrega = document.createElement('select');
+    entrega.setAttribute('aria-label', 'Cómo recoge el pedido');
+    entrega.append(new Option('Domicilio', 'domicilio'), new Option('Recoger en el local (sin domicilio)', 'recoger'));
+    entrega.value = recoger ? 'recoger' : 'domicilio';
+    const valores = () => ({ tipo: entrega.value, zona: sel.value, dir: dir.value, ind: ind.value });
+    entrega.addEventListener('change', () => formularioDomicilio('', valores()));
+    const lineas = [...carrito.values()].map((x) => el('div', x.cantidad + ' x ' + x.nombre + ' — ' + pesos(x.cantidad * x.precio), 'linea'));
+    // Para recoger no hacen falta zona, dirección ni GPS.
+    const extras = recoger ? [] : [sel, dir, ind,
+      el('p', ubDom ? 'Ubicación compartida. El domicilio se calcula con tu zona.' : 'Puedes compartir tu ubicación para ayudar al repartidor (opcional).', 'sub'),
+      boton(ubDom ? 'Cambiar ubicación' : 'Usar mi ubicación', async () => {
+        ubDom = await ubicacionOpcional();
+        formularioDomicilio(ubDom ? '' : 'No pudimos leer una ubicación precisa. Escribe la dirección y elige la zona.', valores());
+      }, 'sec')];
+    panel([el('h2', 'Tu pedido'), ...lineas, el('p', 'Subtotal: ' + pesos(total())), entrega, ...extras,
+      el('p', error || '', 'err'),
+      boton('Enviar pedido', () => enviarDomicilio(valores())),
+      boton('Seguir eligiendo', cerrarPanel, 'sec')]);
+  }
+
+  async function enviarDomicilio(v) {
+    const recoger = v.tipo === 'recoger';
+    const dirTxt = recoger ? 'Recoger en el local' : v.dir.trim();
+    if (!recoger) {
+      if (!ubDom && !v.zona) return formularioDomicilio('Elige tu zona de entrega.', v);
+      if (dirTxt.length < 5) return formularioDomicilio('Escribe la dirección completa.', v);
+    }
+    const pedido = [...carrito.values()].map((x) => ({ producto: x.id, cantidad: x.cantidad }));
+    const body = { accion: 'domicilio', codigo, token, recoger, zona: recoger ? null : (v.zona || null), direccion: dirTxt,
+      indicaciones: recoger ? null : (v.ind.trim() || null), pedido };
+    if (ubDom && !recoger) Object.assign(body, { lat: ubDom.lat, lng: ubDom.lng, precision: ubDom.precision });
+    try {
+      const d = await llamar(body);
+      const mapa = ubDom && !recoger ? 'https://maps.google.com/?q=' + ubDom.lat + ',' + ubDom.lng : '';
+      const lineas = d.items.map((x) => x.cantidad + ' x ' + x.nombre + ' — ' + pesos(x.cantidad * x.precio));
+      const cabecera = 'Pedido #' + d.numero + (recoger ? ' · Recoger en el local' : ' · Domicilio');
+      const domLinea = recoger ? [] : ['Domicilio: ' + (d.domicilio == null ? 'por confirmar' : pesos(d.domicilio))];
+      const totalTxt = d.domicilio == null ? pesos(d.subtotal) + ' + domicilio' : pesos(d.total);
+      const texto = [cabecera, ...lineas, 'Subtotal: ' + pesos(d.subtotal), ...domLinea, 'Total: ' + totalTxt,
+        ...(recoger ? [] : ['Dirección: ' + dirTxt + (v.ind.trim() ? ' (' + v.ind.trim() + ')' : '')]),
+        ...(mapa ? ['Mapa: ' + mapa] : [])].join('\n');
+      carrito.clear(); actualizarBarra(); ubDom = null;
+      const link = 'https://wa.me/' + whatsapp + '?text=' + encodeURIComponent(texto);
+      const a = el('a', 'Enviar pedido por WhatsApp', 'boton-wa');
+      a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.style.cssText = 'display:block;text-align:center;padding:14px;border-radius:10px;background:#0b7a3b;color:#fff;font-weight:700;text-decoration:none';
+      const aviso = d.estado === 'revision'
+        ? 'Tu pedido quedó en revisión porque hay que confirmar la zona y el valor del domicilio. Envíalo por WhatsApp para que el negocio lo vea; te escribirán en breve.'
+        : 'Envíalo por WhatsApp para confirmarlo.';
+      panel([el('h2', 'Pedido #' + d.numero), el('p', aviso), a, boton('Cerrar', cerrarPanel, 'sec')]);
+    } catch (e) {
+      if (e === 'gps_requerido' || e === 'gps_impreciso') ubDom = null;
+      if (e === 'enlace_invalido') { panel([el('h2', 'Enlace vencido'), el('p', textoDeError(e), 'err'), boton('Cerrar', cerrarPanel, 'sec')]); return; }
+      formularioDomicilio(textoDeError(e), v);
+    }
+  }
+
   function resumenPedido() {
+    if (modoDomicilio) return formularioDomicilio('');
     if (!localStorage.getItem(clave)) return abrirMesa(); // primero se entra a la cuenta con GPS
     const cont = [el('h2', 'Tu pedido')];
     for (const x of carrito.values()) cont.push(el('div', x.cantidad + ' x ' + x.nombre + ' — ' + pesos(x.cantidad * x.precio), 'linea'));
@@ -244,7 +327,12 @@
       z('negocio').textContent = d.negocio; document.title = d.negocio;
       z('categoria').append(new Option('Todas las categorías', ''), ...[...new Set(productos.map((p) => limpia(p[1])))].map((c) => new Option(c, c)));
       z('filtros').hidden = !productos.length;
-      if (modoMesa) {
+      if (modoDomicilio) {
+        z('negocio').textContent = d.negocio + ' · Domicilio';
+        z('barra').hidden = true;
+        try { zonas = (await llamar({ accion: 'zonas', codigo })).zonas || []; } catch (e) { zonas = []; }
+        if (!zonas.length) z('negocio').textContent += ' (sin zonas de entrega por ahora)';
+      } else if (modoMesa) {
         z('negocio').textContent = d.negocio + ' · Mesa ' + mesa;
         z('barra').hidden = true;
       } else if (d.whatsapp) {
