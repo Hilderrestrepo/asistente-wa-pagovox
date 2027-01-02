@@ -141,7 +141,7 @@
       if (!navigator.geolocation) return no('gps_requerido');
       navigator.geolocation.getCurrentPosition(
         (p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy }),
-        () => no('gps_requerido'),
+        (err) => no(err && err.code === 1 ? 'gps_denegado' : 'gps_requerido'),
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
     });
   }
@@ -159,9 +159,10 @@
     catch (e) { panel([el('h2', 'No se pudo avisar'), el('p', textoDeError(e), 'err'), boton('Cerrar', cerrarPanel)]); }
   }
 
+  const TEXTO_DENEGADO = 'Bloqueaste la ubicación para esta página. Para pedir desde la mesa: toca el candado o los ajustes junto a la dirección, entra a Permisos y pon Ubicación en Permitir. Luego vuelve a intentar. Si prefieres, llama al mesero.';
   function pideGps(mensaje) {
     panel([el('h2', 'Permiso de ubicación'), el('p', mensaje || 'Para pedir desde la mesa, acepta el permiso de ubicación.'),
-      boton('Volver a pedir permiso', () => abrirMesa()),
+      boton('Ya lo cambié, intentar de nuevo', () => abrirMesa()),
       boton('Llamar al mesero', avisarMesero, 'sec'),
       boton('Cerrar', cerrarPanel, 'sec')]);
   }
@@ -190,7 +191,7 @@
   // Entrar a la mesa con GPS. Guarda la cuenta en este celular.
   async function entrar(extra) {
     let ub;
-    try { ub = await ubicacion(); } catch (e) { return pideGps(); }
+    try { ub = await ubicacion(); } catch (e) { return pideGps(e === 'gps_denegado' ? TEXTO_DENEGADO : undefined); }
     try {
       const d = await llamar({ accion: 'entrar', codigo, mesa, ...ub, ...extra });
       if (d.estado === 'abierta') { localStorage.setItem(clave, d.cuenta_id); return mostrarCodigo(d.codigo); }
@@ -215,7 +216,7 @@
     const id = localStorage.getItem(clave);
     if (!id) return abrirMesa();
     let ub;
-    try { ub = await ubicacion(); } catch (e) { return pideGps(); }
+    try { ub = await ubicacion(); } catch (e) { return pideGps(e === 'gps_denegado' ? TEXTO_DENEGADO : undefined); }
     try {
       const pedido = [...carrito.values()].map((x) => ({ producto: x.id, cantidad: x.cantidad }));
       const d = await llamar({ accion: 'pedir', codigo, cuenta_id: id, pedido, ...ub });
