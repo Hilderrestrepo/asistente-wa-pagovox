@@ -188,8 +188,8 @@ function verDomicilio() {
 // Prende o apaga el restaurante desde el panel.
 async function pintarNavMesas() {
   if (EMP) return;
-  const r = await cliente.from('agentes').select('mesas_activas').eq('id', E.agente.id).limit(1);
-  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = !r.data?.[0]?.mesas_activas;
+  // Mesas siempre aparece en el menú del dueño; el interruptor dentro de la sección decide si se usa.
+  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = false;
 }
 
 // Acciones de la sección. Una sola vez, al cargar el archivo.
