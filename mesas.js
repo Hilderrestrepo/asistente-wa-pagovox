@@ -131,19 +131,8 @@ function dibujarMZ() {
   }
 }
 
-// Punto de partida del mapa: la ubicación del local si ya la guardaste; si no, San José del Guaviare.
-const PUNTO_GUAVIARE = [2.5689, -72.6420];
-const NOMBRE_PUNTO = { local: 'tu local', guaviare: 'San José del Guaviare' };
-function puntoBase() { return M.local && M.local.latitud != null ? [M.local.latitud, M.local.longitud] : PUNTO_GUAVIARE; }
-function nombrePuntoBase() { return M.local && M.local.latitud != null ? NOMBRE_PUNTO.local : NOMBRE_PUNTO.guaviare; }
-// Distancia en km entre dos puntos [lat, lng].
-function kmEntre(a, b) {
-  const R = 6371, rad = (g) => (g * Math.PI) / 180;
-  const dLat = rad(b[0] - a[0]), dLng = rad(b[1] - a[1]);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
+// Punto de partida del mapa: la ubicación del local si ya la guardaste; si no, Bogotá (como antes).
+function puntoBase() { return M.local && M.local.latitud != null ? [M.local.latitud, M.local.longitud] : [4.711, -74.072]; }
 async function iniciarMapaZonas() {
   const el = document.getElementById('mapaZonas');
   if (!el || EMP) return;
@@ -254,16 +243,11 @@ document.addEventListener('click', async (ev) => {
         const pos = await new Promise((ok, no) => navigator.geolocation
           ? navigator.geolocation.getCurrentPosition(ok, () => no(new Error('Acepta el permiso de ubicación del navegador.')), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 })
           : no(new Error('Este navegador no da la ubicación.')));
-        // La ubicación del computador a veces sale en otra ciudad (la da el internet). Si está lejos, no se usa.
         const punto = [Number(pos.coords.latitude.toFixed(5)), Number(pos.coords.longitude.toFixed(5))];
-        const base = puntoBase();
-        if (kmEntre(punto, base) > 50) {
-          avisar('Tu computador ubica este aparato lejos de ' + nombrePuntoBase() + '. Marca el centro haciendo clic en el mapa.', true);
-          return;
-        }
         document.querySelector('input[data-zona-lat]').value = punto[0];
         document.querySelector('input[data-zona-lng]').value = punto[1];
         MZ.centro = punto; dibujarMZ();
+        if (MZ.map) MZ.map.setView(punto, 15);
         avisar('Centro puesto con tu ubicación (precisión ' + Math.round(pos.coords.accuracy) + ' m).');
         return;
       }
