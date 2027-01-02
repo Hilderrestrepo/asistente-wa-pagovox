@@ -18,7 +18,7 @@ async function cargarMesas() {
   M.local = a.data?.[0] || null; M.mesasActivas = M.local?.mesas_activas === true;
   M.cuentas = c.data || []; M.pedidos = p.data || []; M.llamados = l.data || []; M.mesas = m.count || 0;
   M.zonas = z.data || []; M.domicilios = d.data || [];
-  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = !M.mesasActivas || EMP;
+  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = !!EMP;
 }
 
 // Domicilio: zonas con precio (círculo) y pedidos que el servidor dejó en revisión.
