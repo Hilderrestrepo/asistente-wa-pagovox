@@ -54,6 +54,7 @@
   const llano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const pesos = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
   const clave = 'cuenta:' + codigo + ':' + mesa;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => barraCodigo()); else barraCodigo();
   let productos = [], whatsapp = '', negocioNombre = '';
   const carrito = new Map(); // id -> { id, nombre, precio, cantidad }
 
@@ -167,6 +168,20 @@
       boton('Cerrar', cerrarPanel, 'sec')]);
   }
 
+  // Barra fija con el código de la mesa mientras la cuenta esté abierta en este celular.
+  function barraCodigo() {
+    const c = localStorage.getItem(clave + ':codigo');
+    let b = document.getElementById('barraMesa');
+    if (!c || !localStorage.getItem(clave)) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'barraMesa'; b.type = 'button';
+      b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:50;background:#0b7a3b;color:#fff;border:0;padding:10px;font-size:1rem;font-weight:700;cursor:pointer';
+      b.onclick = () => mostrarCodigo(localStorage.getItem(clave + ':codigo'));
+      document.body.appendChild(b);
+    }
+    b.textContent = 'Código de la mesa: ' + c + '  (toca para verlo)';
+  }
   // Muestra el código para el primer celular de la mesa.
   function mostrarCodigo(c) {
     panel([el('h2', 'Cuenta abierta'), el('p', 'Este es el código de la mesa. Compártelo con quien se siente contigo:'),
@@ -194,8 +209,8 @@
     try { ub = await ubicacion(); } catch (e) { return pideGps(e === 'gps_denegado' ? TEXTO_DENEGADO : undefined); }
     try {
       const d = await llamar({ accion: 'entrar', codigo, mesa, ...ub, ...extra });
-      if (d.estado === 'abierta') { localStorage.setItem(clave, d.cuenta_id); return mostrarCodigo(d.codigo); }
-      if (d.estado === 'unida') { localStorage.setItem(clave, d.cuenta_id); return cerrarPanel(); }
+      if (d.estado === 'abierta') { localStorage.setItem(clave, d.cuenta_id); if (d.codigo) localStorage.setItem(clave + ':codigo', d.codigo); barraCodigo(); return mostrarCodigo(d.codigo); }
+      if (d.estado === 'unida') { localStorage.setItem(clave, d.cuenta_id); if (d.codigo) localStorage.setItem(clave + ':codigo', d.codigo); barraCodigo(); return cerrarPanel(); }
       if (d.estado === 'pide_codigo') return pedirCodigo(extra && extra.codigo_cuenta ? 'Ese código no corresponde a una cuenta abierta.' : '');
       if (d.estado === 'no_existe') throw 'mesa_no_existe';
     } catch (e) {
