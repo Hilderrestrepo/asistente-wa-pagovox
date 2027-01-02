@@ -9,16 +9,16 @@ async function cargarMesas() {
     cliente.from('cotizaciones').select('id,numero,estado,items,total,cuenta_id,creado_en').eq('canal', 'mesa').in('estado', ['abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
     cliente.from('llamados_mesa').select('id,creado_en,mesas(numero)').is('atendido_en', null).order('creado_en'),
     cliente.from('mesas').select('id', { count: 'exact', head: true }).eq('activa', true),
-    cliente.from('agentes').select('latitud,longitud,radio_mesa,mesas_activas').eq('id', E.agente.id).limit(1),
+    cliente.from('agentes').select('latitud,longitud,radio_mesa').eq('id', E.agente.id).limit(1),
     cliente.from('zonas_domicilio').select('id,nombre,tipo,precio,activa,forma,centro_latitud,centro_longitud,radio_metros,poligono').order('nombre'),
     cliente.from('cotizaciones').select('id,numero,estado,items,total,domicilio,direccion,indicaciones,telefono,zona_id,revision_motivo,latitud,longitud,tipo_entrega,creado_en').eq('canal', 'domicilio').in('estado', ['revision', 'abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
   ]);
-  // El interruptor (agentes.mesas_activas) no bloquea Domicilio: si falla esa consulta, mesas quedan apagadas.
+  // La función Mesas no bloquea Domicilio.
   for (const r of [c, p, l, m, z, d]) if (r.error) throw r.error;
-  M.local = a.data?.[0] || null; M.mesasActivas = M.local?.mesas_activas === true;
+  M.local = a.data?.[0] || null; M.mesasActivas = prendida('mesas');
   M.cuentas = c.data || []; M.pedidos = p.data || []; M.llamados = l.data || []; M.mesas = m.count || 0;
   M.zonas = z.data || []; M.domicilios = d.data || [];
-  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = !!EMP;
+  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = !!EMP || !incluida('mesas');
 }
 
 // Domicilio: zonas con precio (círculo) y pedidos que el servidor dejó en revisión.
@@ -167,6 +167,7 @@ function bloqueInterruptorMesas() {
 
 function verMesas() {
   const interruptor = bloqueInterruptorMesas();
+  if (!incluida('mesas')) return `<div class="hoja pila"><header><h1>Mesas</h1></header><div class="tarjeta"><p class="sub">Esta función no está incluida en tu plan. Si la quieres, escríbele a PagoVox.</p></div></div>`;
   if (!M.mesasActivas) return `<div class="hoja pila"><header><h1>Mesas</h1></header>${interruptor}</div>`;
   const llamados = M.llamados.length ? `<div class="tarjeta" style="padding:14px;margin-bottom:12px;border:2px solid #b42318">
     <h2 style="margin:0 0 6px">Llaman al mesero</h2>
@@ -187,9 +188,8 @@ function verDomicilio() {
 
 // Prende o apaga el restaurante desde el panel.
 async function pintarNavMesas() {
-  if (EMP) return;
-  // Mesas siempre aparece en el menú del dueño; el interruptor dentro de la sección decide si se usa.
-  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = false;
+  // Mesas aparece en el menú solo si el administrador la incluyó al negocio.
+  const nav = document.querySelector('[data-sec=mesas]'); if (nav) nav.hidden = !!EMP || !incluida('mesas');
 }
 
 // Acciones de la sección. Una sola vez, al cargar el archivo.
@@ -206,8 +206,8 @@ async function guardarUbicacion(radio) {
 document.addEventListener('change', async (ev) => {
   if (ev.target.matches('input[data-mesas-switch]')) {
     try {
-      const r = await cliente.from('agentes').update({ mesas_activas: ev.target.checked }).eq('id', E.agente.id).select('id');
-      if (r.error) throw r.error;
+      const r = await cliente.rpc('poner_funcion', { p_clave: 'mesas', p_si: ev.target.checked });
+      if (r.error || r.data !== true) throw (r.error || new Error('No se pudo guardar.'));
       avisar(ev.target.checked ? 'Mesas prendidas.' : 'Mesas apagadas. Los clientes ya no pueden pedir desde el QR de mesa.');
       await cargarMesas(); pintar();
     } catch (e) { ev.target.checked = !ev.target.checked; avisar('No se pudo cambiar: ' + (e.message || e), true); }
