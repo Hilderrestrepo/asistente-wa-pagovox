@@ -11,7 +11,7 @@ async function cargarMesas() {
     cliente.from('mesas').select('id', { count: 'exact', head: true }).eq('activa', true),
     cliente.from('agentes').select('latitud,longitud,radio_mesa,mesas_activas').eq('id', E.agente.id).limit(1),
     cliente.from('zonas_domicilio').select('id,nombre,tipo,precio,activa,forma,centro_latitud,centro_longitud,radio_metros,poligono').order('nombre'),
-    cliente.from('cotizaciones').select('id,numero,estado,items,total,subtotal,domicilio,direccion,indicaciones,telefono,zona_id,revision_motivo,latitud,longitud,tipo_entrega,creado_en').eq('canal', 'domicilio').in('estado', ['revision', 'abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
+    cliente.from('cotizaciones').select('id,numero,estado,items,total,domicilio,direccion,indicaciones,telefono,zona_id,revision_motivo,latitud,longitud,tipo_entrega,creado_en').eq('canal', 'domicilio').in('estado', ['revision', 'abierta', 'confirmada']).gte('creado_en', hace).order('numero'),
   ]);
   // El interruptor (agentes.mesas_activas) no bloquea Domicilio: si falla esa consulta, mesas quedan apagadas.
   for (const r of [c, p, l, m, z, d]) if (r.error) throw r.error;
@@ -59,7 +59,7 @@ function bloqueRevision() {
   const opciones = M.zonas.filter((z) => z.activa).map((z) => `<option value="${z.id}">${escapar(z.nombre)} · ${pesos(z.precio)}</option>`).join('');
   const filas = rev.map((d) => `<div class="tarjeta" style="padding:12px;margin-bottom:10px;border:2px solid #b45309">
     <b>Pedido ${d.numero}</b> · ${MOTIVO_REVISION[d.revision_motivo] || 'Revisar'}<br>
-    <span class="sub">${(d.items || []).map((i) => i.cantidad + ' x ' + escapar(i.nombre)).join(', ')} · Subtotal ${pesos(d.subtotal)}</span><br>
+    <span class="sub">${(d.items || []).map((i) => i.cantidad + ' x ' + escapar(i.nombre)).join(', ')} · Subtotal ${pesos((d.total || 0) - (d.domicilio || 0))}</span><br>
     <span class="sub">Dirección: ${escapar(d.direccion || '')}${d.indicaciones ? ' (' + escapar(d.indicaciones) + ')' : ''}</span><br>
     <span class="sub">Teléfono: ${escapar(d.telefono || '')}${d.latitud != null ? ' · <a href="https://maps.google.com/?q=' + d.latitud + ',' + d.longitud + '" target="_blank" rel="noopener">Ver en el mapa</a>' : ''}</span>
     <div style="display:grid;gap:8px;margin-top:8px">
