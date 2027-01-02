@@ -13,7 +13,18 @@
 .carta ul{list-style:none;margin:0;padding:0}.carta li{display:flex;gap:12px;align-items:center;background:#fff;border-radius:12px;padding:10px;margin-bottom:8px;content-visibility:auto;contain-intrinsic-size:auto 84px}
 .carta li img,.carta li .sin{width:64px;height:64px;border-radius:8px;object-fit:contain;flex:none;background:#eef0f8}
 .carta li div{flex:1;min-width:0}.carta li p{margin:0;overflow-wrap:anywhere}.carta li b{font-variant-numeric:tabular-nums}
+.ctl{display:flex;align-items:center;gap:6px;flex:none}.ctl button{width:36px;height:36px;border:0;border-radius:10px;background:#0b7a3b;color:#fff;font-size:1.2rem;font-weight:700}
+.ctl button.menos{background:#e5e7ef;color:#111}.ctl span{min-width:22px;text-align:center;font-weight:700}
 .pedir{position:fixed;left:14px;right:14px;bottom:14px;max-width:612px;margin:0 auto;display:flex;justify-content:center;align-items:center;min-height:52px;border-radius:12px;background:#0b7a3b;color:#fff;font-weight:700;text-decoration:none}.pedir[hidden]{display:none}
+.barra{position:fixed;left:14px;right:14px;bottom:14px;max-width:612px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;padding:0 14px;border-radius:12px;background:#111827;color:#fff}.barra[hidden]{display:none}
+.barra button{border:0;border-radius:10px;padding:10px 14px;background:#0b7a3b;color:#fff;font-weight:700}
+.panel{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}.panel[hidden]{display:none}
+.caja{background:#fff;border-radius:14px;padding:18px;max-width:420px;width:100%;max-height:90vh;overflow:auto}
+.caja h2{margin:0 0 8px}.caja p{margin:6px 0}.caja .codigo{font-size:2.2rem;font-weight:800;letter-spacing:.3em;color:#0b7a3b;text-align:center;margin:12px 0}
+.caja input[type=text]{width:100%;font-size:1.4rem;letter-spacing:.3em;text-align:center;margin:8px 0}
+.caja button{width:100%;min-height:46px;border:0;border-radius:10px;background:#0b7a3b;color:#fff;font-weight:700;margin:6px 0}
+.caja button.sec{background:#e5e7ef;color:#111}.caja .err{color:#b42318}
+.caja .linea{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #eee;padding:6px 0}
 </style>
 </head>
 <body>
@@ -23,21 +34,35 @@
 <div id="lista"></div>
 </main>
 <a class="pedir" id="pedir" hidden target="_blank" rel="noopener">Pedir por WhatsApp</a>
+<div class="barra" id="barra" hidden><span id="barra-txt"></span><button id="ver" type="button">Ver pedido</button></div>
+<section class="panel" id="panel" hidden><div class="caja" role="dialog" aria-modal="true"><div id="p-cuerpo"></div></div></section>
 <script src="comun.js"></script>
 <script>
-// Página pública: cualquiera con el enlace ve los productos disponibles. No pide entrar.
+// Página pública: cualquiera con el enlace ve los productos disponibles.
+// Si el enlace trae mesa (#c=codigo&m=3), la página también deja pedir desde la mesa.
+// Pedir exige GPS: el servidor revisa que el celular esté dentro del local.
 (() => {
-  const z = (id) => document.getElementById(id), codigo = new URLSearchParams(location.hash.slice(1)).get('c') || '';
+  const z = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.hash.slice(1));
+  const codigo = params.get('c') || '';
+  const mesa = Number(params.get('m'));
+  const modoMesa = Number.isInteger(mesa) && mesa > 0;
   const llano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  let productos = [];
+  const pesos = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
+  const clave = 'cuenta:' + codigo + ':' + mesa;
+  let productos = [], whatsapp = '', negocioNombre = '';
+  const carrito = new Map(); // id -> { id, nombre, precio, cantidad }
+
   // Algunas categorías traen puntos adelante para que queden de primeras; al cliente no se le muestran.
   const limpia = (c) => String(c || '').replace(/^[^\p{L}\p{N}]+/u, '') || 'Otros';
   const foto = (ruta, url) => ruta ? SUPABASE_URL + '/storage/v1/object/public/productos/' + ruta.split('/').map(encodeURIComponent).join('/') : /^https:\/\//.test(url || '') ? url : '';
+  const nombreCompleto = (nombre, presentacion) => nombre + (presentacion && !llano(nombre).includes(llano(presentacion)) ? ' · ' + presentacion : '');
+
   function pintar() {
     const q = llano(z('buscar').value).split(/\s+/).filter(Boolean), cat = z('categoria').value, lista = z('lista');
     lista.textContent = '';
     let ultima = null, ul;
-    for (const [nombre, categoria, precio, presentacion, ruta, url] of productos) {
+    for (const [nombre, categoria, precio, presentacion, ruta, url, id] of productos) {
       const c = limpia(categoria);
       if (cat && c !== cat) continue;
       const t = llano(nombre + ' ' + presentacion + ' ' + c);
@@ -46,12 +71,168 @@
       const li = document.createElement('li'), src = foto(ruta, url), img = document.createElement(src ? 'img' : 'span');
       if (src) { img.loading = 'lazy'; img.alt = ''; img.src = src; } else img.className = 'sin';
       const d = document.createElement('div'), n = document.createElement('p'), v = document.createElement('p'), b = document.createElement('b');
-      n.textContent = nombre + (presentacion && !llano(nombre).includes(llano(presentacion)) ? ' · ' + presentacion : '');
-      b.textContent = Number(precio) > 0 ? '$' + Math.round(precio).toLocaleString('es-CO') : 'Pregunta el precio';
-      v.append(b); d.append(n, v); li.append(img, d); ul.append(li);
+      n.textContent = nombreCompleto(nombre, presentacion);
+      b.textContent = Number(precio) > 0 ? pesos(precio) : 'Pregunta el precio';
+      v.append(b); d.append(n, v); li.append(img, d);
+      if (modoMesa && Number(precio) > 0) li.append(controles(id, nombre, presentacion, precio));
+      ul.append(li);
     }
     if (!lista.childElementCount) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = productos.length ? 'No encontramos ese producto.' : 'Todavía no hay productos.'; lista.append(p); }
   }
+
+  // Botones − n + de cada producto (solo en modo mesa).
+  function controles(id, nombre, presentacion, precio) {
+    const box = document.createElement('div'); box.className = 'ctl';
+    const menos = document.createElement('button'), mas = document.createElement('button'), n = document.createElement('span');
+    menos.type = mas.type = 'button'; menos.className = 'menos'; menos.textContent = '−'; mas.textContent = '+';
+    const ver = () => { n.textContent = carrito.get(id)?.cantidad || 0; menos.disabled = !carrito.get(id); };
+    menos.addEventListener('click', () => { const x = carrito.get(id); if (!x) return; x.cantidad--; if (!x.cantidad) carrito.delete(id); ver(); actualizarBarra(); });
+    mas.addEventListener('click', async () => {
+      const x = carrito.get(id) || { id, nombre: nombreCompleto(nombre, presentacion), precio: Number(precio), cantidad: 0 };
+      if (x.cantidad >= 50) return;
+      x.cantidad++; carrito.set(id, x); ver(); actualizarBarra();
+    });
+    ver(); box.append(menos, n, mas);
+    return box;
+  }
+
+  const total = () => [...carrito.values()].reduce((t, x) => t + x.cantidad * x.precio, 0);
+  const cuenta = () => carrito.size ? [...carrito.values()].reduce((t, x) => t + x.cantidad, 0) : 0;
+  function actualizarBarra() {
+    if (!modoMesa) return;
+    z('barra').hidden = !cuenta();
+    z('barra-txt').textContent = cuenta() + ' en el pedido · ' + pesos(total());
+  }
+
+  // ---- Panel de mensajes (código, GPS, errores, pedido) ----
+  const panel = (html) => { z('p-cuerpo').innerHTML = ''; z('p-cuerpo').append(...html); z('panel').hidden = false; };
+  const cerrarPanel = () => { z('panel').hidden = true; };
+  const el = (tag, texto, clase) => { const e = document.createElement(tag); if (texto != null) e.textContent = texto; if (clase) e.className = clase; return e; };
+  const boton = (texto, alClick, clase) => { const b = el('button', texto, clase || ''); b.type = 'button'; b.addEventListener('click', alClick); return b; };
+
+  const MENSAJES = {
+    gps_requerido: 'Necesitamos tu ubicación para pedir desde la mesa. Acepta el permiso del navegador y vuelve a intentar.',
+    gps_impreciso: 'El GPS todavía no es preciso. Espera unos segundos y vuelve a intentar.',
+    fuera_del_local: 'Parece que no estás en el local. Desde casa no se puede pedir desde la mesa.',
+    local_sin_ubicacion: 'Este menú todavía no está listo para pedir desde la mesa. Avísale al mesero.',
+    mesa_no_existe: 'Esta mesa ya no está disponible. Avísale al mesero.',
+    cuenta_cerrada: 'Esta cuenta ya se cerró. Escanea el QR de la mesa de nuevo para empezar una nueva.',
+    cuenta_no_existe: 'Esta cuenta ya no existe. Escanea el QR de la mesa de nuevo.',
+    pedido_vacio: 'Tu pedido está vacío.',
+    producto_no_disponible: 'Uno de los productos ya no está disponible. Revisa tu pedido.',
+    demasiados_pedidos_pendientes: 'Ya hay varios pedidos sin confirmar en esta cuenta. Espera o avísale al mesero.',
+    cantidad_invalida: 'Revisa las cantidades del pedido.',
+  };
+  const textoDeError = (e) => MENSAJES[e] || 'No pudimos completar esto. Intenta de nuevo o avísale al mesero.';
+
+  // GPS: pide la ubicación una vez. Si no se puede, devuelve un error conocido.
+  function ubicacion() {
+    return new Promise((ok, no) => {
+      if (!navigator.geolocation) return no('gps_requerido');
+      navigator.geolocation.getCurrentPosition(
+        (p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy }),
+        () => no('gps_requerido'),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    });
+  }
+
+  async function llamar(body) {
+    const r = await fetch(SUPABASE_URL + '/functions/v1/mesa', { method: 'POST', headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw d.error || 'error_interno';
+    return d;
+  }
+
+  // Llama al mesero. No necesita GPS, así funciona también si el permiso está negado.
+  async function avisarMesero() {
+    try { await llamar({ accion: 'llamar', codigo, mesa }); panel([el('h2', 'Listo'), el('p', 'Ya le avisamos al mesero. Ya viene.'), boton('Cerrar', cerrarPanel)]); }
+    catch (e) { panel([el('h2', 'No se pudo avisar'), el('p', textoDeError(e), 'err'), boton('Cerrar', cerrarPanel)]); }
+  }
+
+  function pideGps(mensaje) {
+    panel([el('h2', 'Permiso de ubicación'), el('p', mensaje || 'Para pedir desde la mesa, acepta el permiso de ubicación.'),
+      boton('Volver a pedir permiso', () => abrirMesa()),
+      boton('Llamar al mesero', avisarMesero, 'sec'),
+      boton('Cerrar', cerrarPanel, 'sec')]);
+  }
+
+  // Muestra el código para el primer celular de la mesa.
+  function mostrarCodigo(c) {
+    panel([el('h2', 'Cuenta abierta'), el('p', 'Este es el código de la mesa. Compártelo con quien se siente contigo:'),
+      el('div', c, 'codigo'), el('p', 'Quien entre con este código queda en la misma cuenta.'),
+      boton('Seguir pidiendo', () => { cerrarPanel(); }) ]);
+  }
+
+  // Pide el código de la cuenta (o crear una nueva si la mesa ya tiene cuentas abiertas).
+  function pedirCodigo(error) {
+    const input = el('input'); input.type = 'text'; input.inputMode = 'numeric'; input.maxLength = 4; input.placeholder = '0000'; input.setAttribute('aria-label', 'Código de la mesa');
+    const err = el('p', error || '', 'err');
+    panel([el('h2', 'Mesa ' + mesa), el('p', 'Ya hay una cuenta abierta en esta mesa. Pide el código a quien abrió la cuenta.'), input, err,
+      boton('Entrar con código', async () => {
+        const c = input.value.trim();
+        if (!/^[0-9]{4}$/.test(c)) { err.textContent = 'El código tiene 4 números.'; return; }
+        await entrar({ codigo_cuenta: c });
+      }),
+      boton('Crear cuenta nueva para esta mesa', () => entrar({ nueva: true }), 'sec'),
+      boton('Cancelar', cerrarPanel, 'sec')]);
+  }
+
+  // Entrar a la mesa con GPS. Guarda la cuenta en este celular.
+  async function entrar(extra) {
+    let ub;
+    try { ub = await ubicacion(); } catch (e) { return pideGps(); }
+    try {
+      const d = await llamar({ accion: 'entrar', codigo, mesa, ...ub, ...extra });
+      if (d.estado === 'abierta') { localStorage.setItem(clave, d.cuenta_id); return mostrarCodigo(d.codigo); }
+      if (d.estado === 'unida') { localStorage.setItem(clave, d.cuenta_id); return cerrarPanel(); }
+      if (d.estado === 'pide_codigo') return pedirCodigo(extra && extra.codigo_cuenta ? 'Ese código no corresponde a una cuenta abierta.' : '');
+      if (d.estado === 'no_existe') throw 'mesa_no_existe';
+    } catch (e) {
+      if (e === 'gps_requerido' || e === 'gps_impreciso' || e === 'fuera_del_local') return pideGps(textoDeError(e));
+      panel([el('h2', 'No se pudo entrar'), el('p', textoDeError(e), 'err'), boton('Cerrar', cerrarPanel, 'sec')]);
+    }
+  }
+
+  // Al tocar "+" o "Ver pedido": si no hay cuenta en este celular, se entra primero.
+  async function abrirMesa() {
+    const guardada = localStorage.getItem(clave);
+    if (guardada) return cerrarPanel();
+    await entrar({});
+  }
+
+  // Enviar el pedido: el servidor lo guarda como pendiente y la página arma el mensaje de WhatsApp.
+  async function enviarPedido() {
+    const id = localStorage.getItem(clave);
+    if (!id) return abrirMesa();
+    let ub;
+    try { ub = await ubicacion(); } catch (e) { return pideGps(); }
+    try {
+      const pedido = [...carrito.values()].map((x) => ({ producto: x.id, cantidad: x.cantidad }));
+      const d = await llamar({ accion: 'pedir', codigo, cuenta_id: id, pedido, ...ub });
+      const lineas = d.items.map((x) => x.cantidad + ' x ' + x.nombre + ' — ' + pesos(x.cantidad * x.precio));
+      const texto = 'Pedido #' + d.numero + ' · Mesa ' + mesa + '\n' + lineas.join('\n') + '\nTotal: ' + pesos(d.total);
+      carrito.clear(); actualizarBarra();
+      const link = 'https://wa.me/' + whatsapp + '?text=' + encodeURIComponent(texto);
+      const a = el('a', 'Enviar pedido por WhatsApp', 'boton-wa');
+      a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.style.cssText = 'display:block;text-align:center;padding:14px;border-radius:10px;background:#0b7a3b;color:#fff;font-weight:700;text-decoration:none';
+      panel([el('h2', 'Pedido #' + d.numero), el('p', 'Envíalo por WhatsApp para que llegue a cocina.'), a, boton('Cerrar', cerrarPanel, 'sec')]);
+    } catch (e) {
+      if (e === 'cuenta_cerrada' || e === 'cuenta_no_existe') localStorage.removeItem(clave);
+      if (e === 'gps_requerido' || e === 'gps_impreciso' || e === 'fuera_del_local') return pideGps(textoDeError(e));
+      panel([el('h2', 'No se envió el pedido'), el('p', textoDeError(e), 'err'), boton('Cerrar', cerrarPanel, 'sec')]);
+    }
+  }
+
+  function resumenPedido() {
+    if (!localStorage.getItem(clave)) return abrirMesa(); // primero se entra a la cuenta con GPS
+    const cont = [el('h2', 'Tu pedido')];
+    for (const x of carrito.values()) cont.push(el('div', x.cantidad + ' x ' + x.nombre + ' — ' + pesos(x.cantidad * x.precio), 'linea'));
+    cont.push(el('p', 'Total: ' + pesos(total())));
+    cont.push(boton('Enviar pedido', enviarPedido));
+    cont.push(boton('Seguir eligiendo', cerrarPanel, 'sec'));
+    panel(cont);
+  }
+
   async function cargar() {
     const no = () => { z('negocio').textContent = 'Este menú no está disponible'; };
     if (!/^[0-9a-f]{12}$/.test(codigo)) return no();
@@ -59,17 +240,26 @@
       const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/carta_publica', { method: 'POST', headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ p_codigo: codigo }) });
       const d = await r.json();
       if (!r.ok || !d) return no();
-      productos = d.productos;
+      productos = d.productos; whatsapp = d.whatsapp || ''; negocioNombre = d.negocio;
       z('negocio').textContent = d.negocio; document.title = d.negocio;
       z('categoria').append(new Option('Todas las categorías', ''), ...[...new Set(productos.map((p) => limpia(p[1])))].map((c) => new Option(c, c)));
       z('filtros').hidden = !productos.length;
-      if (d.whatsapp) { z('pedir').href = 'https://wa.me/' + d.whatsapp + '?text=' + encodeURIComponent('Hola, vi su menú y quiero hacer un pedido.'); z('pedir').hidden = false; }
+      if (modoMesa) {
+        z('negocio').textContent = d.negocio + ' · Mesa ' + mesa;
+        z('barra').hidden = true;
+      } else if (d.whatsapp) {
+        z('pedir').href = 'https://wa.me/' + d.whatsapp + '?text=' + encodeURIComponent('Hola, vi su menú y quiero hacer un pedido.');
+        z('pedir').hidden = false;
+      }
       pintar();
     } catch (e) { console.error(e); z('negocio').textContent = 'No se pudo cargar. Revisa tu internet y recarga.'; }
   }
+
   let reloj;
   z('buscar').addEventListener('input', () => { clearTimeout(reloj); reloj = setTimeout(pintar, 200); });
   z('categoria').addEventListener('change', pintar);
+  z('ver').addEventListener('click', resumenPedido);
+  z('panel').addEventListener('click', (e) => { if (e.target === z('panel')) cerrarPanel(); });
   window.addEventListener('hashchange', () => location.reload());
   cargar();
 })();
