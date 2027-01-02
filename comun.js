@@ -66,7 +66,7 @@ async function salirEmpleado(motivo) {
 }
 const MENU = [
   ['', [['inicio', 'Inicio', 'panel.html#inicio']]],
-  ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos'], ['citas', 'Citas', 'panel.html#citas'], ['carta', 'Menú y QR', 'panel.html#carta']]],
+  ['Ventas', [['chats', 'Chats', 'panel.html#chats'], ['pagos', 'Pagos', 'panel.html#pagos'], ['pedidos', 'Pedidos', 'panel.html#pedidos'], ['citas', 'Citas', 'panel.html#citas'], ['carta', 'Menú y QR', 'panel.html#carta'], ['mesas', 'Mesas', 'panel.html#mesas']]],
   ['Clientes', [['clientes', 'Mis clientes', 'panel.html#clientes'], ['plantillas', 'Plantillas', 'panel.html#plantillas']]],
   ['Mi agente', [['probar', 'Probar el bot', 'panel.html#probar'], ['funciones', 'Funciones', 'configuracion.html#funciones'], ['conector', 'Conectar tu IA', 'configuracion.html#conector'], ['frases', 'Mis frases en audio', 'configuracion.html#frases'], ['productos', 'Productos', 'configuracion.html#productos'], ['memorias', 'Lo que sabe el bot', 'configuracion.html#memorias'], ['aprendio', 'Lo que aprendió', 'configuracion.html#aprendio'], ['instrucciones', 'Cómo responde', 'configuracion.html#instrucciones'], ['horario', 'Horario', 'configuracion.html#horario'], ['empleados', 'Empleados', 'configuracion.html#empleados'], ['seguimiento', 'Seguimiento', 'configuracion.html#seguimiento'], ['timbre', 'Timbre', 'configuracion.html#timbre'], ['archivos', 'Videos y archivos', 'configuracion.html#archivos'], ['ignorados', 'A quiénes no contesta', 'configuracion.html#ignorados'], ['conexion', 'Mi WhatsApp', 'configuracion.html#conexion'], ['plan', 'Mi plan', 'configuracion.html#plan']]],
 ];
@@ -77,7 +77,7 @@ function pintarMenu(actual) {
     <button type="button" class="instalar-menu" data-instalar hidden></button>
     <button type="button" class="instalar-menu" data-alprender="ver" hidden>Inicio automático</button>
     <button type="button" class="instalar-menu" data-instalar="edge" hidden>Pasar a Edge (recomendado)</button>
-    <div class="sec" id="secciones">${(EMP ? MENU_EMPLEADO.map(([g, xs]) => [g, xs.filter((x) => x[0] !== 'plantillas' || EMP.plantillas)]) : MENU).map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
+    <div class="sec" id="secciones">${(EMP ? MENU_EMPLEADO.map(([g, xs]) => [g, xs.filter((x) => x[0] !== 'plantillas' || EMP.plantillas)]) : MENU).map(([g, xs]) => `<div class="grupo">${g ? `<h2>${g}</h2>` : ''}${xs.map(([k, t, h]) => `<a href="${h}" data-sec="${k}"${k === 'citas' || k === 'carta' || k === 'mesas' || k === 'frases' ? ' hidden' : ''}>${t}<span></span></a>`).join('')}</div>`).join('')}<button type="button" class="salir-movil" data-salir>Cerrar sesión</button></div>
     <div class="pie"><p id="negocio"></p><button type="button" data-salir>Cerrar sesión</button></div>`;
   marcarMenu(actual); pintarInstalar();
 }
